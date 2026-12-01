@@ -23,7 +23,7 @@ All 29 UFC workflows visible through MCP were read directly from the live instan
 | [UFC \| svc.detect_card_changes](workflows/svc-detect-card-changes.md) | 14 | Detect differences between the saved Fight Card and the current official card. |
 | [UFC \| svc.diagnose_incident](workflows/svc-diagnose-incident.md) | 12 | Investigate eligible incidents using a bounded AI diagnosis workflow and save the findings. |
 | [UFC \| svc.ensure_event_spreadsheet](workflows/svc-ensure-event-spreadsheet.md) | 13 | Return a valid event spreadsheet, reusing an existing copy before creating a new one. |
-| [UFC \| svc.health_sweep](workflows/svc-health-sweep.md) | 20 | Detect silent pipeline problems and maintain health incidents every hour, and start the other periodic jobs. |
+| [UFC \| svc.health_sweep](workflows/svc-health-sweep.md) | 27 | Detect silent pipeline problems and maintain health incidents every hour, count executions against the cloud quota, and start the other periodic jobs. |
 | [UFC \| svc.list_incidents_to_diagnose](workflows/svc-list-incidents-to-diagnose.md) | 7 | Choose and claim incidents for diagnosis so concurrent diagnosers can coordinate. |
 | [UFC \| svc.list_issues](workflows/svc-list-issues.md) | 5 | Send a readable list of open and recently resolved incidents. |
 | [UFC \| svc.populate_fight_card](workflows/svc-populate-fight-card.md) | 42 | Build a verified Fight Card for an empty event sheet while protecting existing extraction. |

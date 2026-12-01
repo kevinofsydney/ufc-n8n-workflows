@@ -12,7 +12,7 @@ Turn captured transcripts into structured winner picks, props and fight reasonin
 - Draft version: `ced790bd-ce18-4411-8a94-bd7c4b89d795`
 - Snapshot: 2026-11-05. Published graph matched draft when read.
 - Nodes: 69
-- Timezone: `inherits instance timezone; not present in MCP snapshot`
+- Timezone: `Australia/Sydney`
 
 ## How it works
 

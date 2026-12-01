@@ -1,16 +1,16 @@
 # Schedules
 
-Times below are configured wall-clock values. An explicit workflow timezone wins; otherwise n8n uses the instance default, which was not supplied in the MCP workflow snapshots. Do not infer Sydney time from workflow names or owner location. Confirm the instance timezone before converting inherited schedules to local time. Weekday numbers: 0 Sunday, 1 Monday, …, 6 Saturday. Missing weekly days default to Sunday; missing minutes default to zero.
+Times below are configured wall-clock values. Every timed workflow sets its own timezone. The cloud instance default is also Australia/Sydney (confirmed on 1 December 2026 from run times), but give any new schedule an explicit timezone so it behaves the same on another instance. Weekday numbers: 0 Sunday, 1 Monday, …, 6 Saturday. Missing weekly days default to Sunday; missing minutes default to zero.
 
 | Workflow | Trigger | Configured rule | Timezone |
 | --- | --- | --- | --- |
-| [UFC \| 1. Set Active UFC Event (Sunday nights)](workflows/1-set-active-ufc-event-sunday-nights.md) | Schedule Trigger | {"field": "weeks", "triggerAtHour": 18} | instance default |
-| [UFC \| 2. Extract Picker Video Transcripts](workflows/2-extract-picker-video-transcripts.md) | Schedule Trigger | {"field": "weeks", "triggerAtDay": [1, 2, 3, 4, 5, 6], "triggerAtHour": 18} | instance default |
-| [UFC \| 2. Extract Picker Video Transcripts](workflows/2-extract-picker-video-transcripts.md) | Schedule Trigger | {"field": "weeks", "triggerAtDay": [1, 2, 3, 4, 5, 6], "triggerAtHour": 6} | instance default |
-| [UFC \| 3. Analyse Picker Video Transcripts](workflows/3-analyse-picker-video-transcripts.md) | Schedule Trigger | {"field": "weeks", "triggerAtDay": [2, 3, 4, 5, 6], "triggerAtHour": 6, "triggerAtMinute": 30} | instance default |
-| [UFC \| 3. Analyse Picker Video Transcripts](workflows/3-analyse-picker-video-transcripts.md) | Schedule Trigger | {"field": "weeks", "triggerAtDay": [2, 3, 4, 5, 6, 1], "triggerAtHour": 18, "triggerAtMinute": 30} | instance default |
-| [UFC \| 3. Analyse Picker Video Transcripts](workflows/3-analyse-picker-video-transcripts.md) | Schedule Trigger | {"field": "weeks", "triggerAtDay": [0, 3, 4, 5, 6, 2], "triggerAtHour": 12, "triggerAtMinute": 30} | instance default |
-| [UFC \| 4. Add New UFC Events](workflows/4-add-new-ufc-events.md) | Schedule Trigger | {"field": "days", "daysInterval": 1, "triggerAtHour": 12, "triggerAtMinute": 0} | instance default |
+| [UFC \| 1. Set Active UFC Event (Sunday nights)](workflows/1-set-active-ufc-event-sunday-nights.md) | Schedule Trigger | {"field": "weeks", "triggerAtHour": 18} | Australia/Sydney |
+| [UFC \| 2. Extract Picker Video Transcripts](workflows/2-extract-picker-video-transcripts.md) | Schedule Trigger | {"field": "weeks", "triggerAtDay": [1, 2, 3, 4, 5, 6], "triggerAtHour": 18} | Australia/Sydney |
+| [UFC \| 2. Extract Picker Video Transcripts](workflows/2-extract-picker-video-transcripts.md) | Schedule Trigger | {"field": "weeks", "triggerAtDay": [1, 2, 3, 4, 5, 6], "triggerAtHour": 6} | Australia/Sydney |
+| [UFC \| 3. Analyse Picker Video Transcripts](workflows/3-analyse-picker-video-transcripts.md) | Schedule Trigger | {"field": "weeks", "triggerAtDay": [2, 3, 4, 5, 6], "triggerAtHour": 6, "triggerAtMinute": 30} | Australia/Sydney |
+| [UFC \| 3. Analyse Picker Video Transcripts](workflows/3-analyse-picker-video-transcripts.md) | Schedule Trigger | {"field": "weeks", "triggerAtDay": [2, 3, 4, 5, 6, 1], "triggerAtHour": 18, "triggerAtMinute": 30} | Australia/Sydney |
+| [UFC \| 3. Analyse Picker Video Transcripts](workflows/3-analyse-picker-video-transcripts.md) | Schedule Trigger | {"field": "weeks", "triggerAtDay": [0, 3, 4, 5, 6, 2], "triggerAtHour": 12, "triggerAtMinute": 30} | Australia/Sydney |
+| [UFC \| 4. Add New UFC Events](workflows/4-add-new-ufc-events.md) | Schedule Trigger | {"field": "days", "daysInterval": 1, "triggerAtHour": 12, "triggerAtMinute": 0} | Australia/Sydney |
 | [UFC \| 6. UFC Consensus Picks (weighted)](workflows/6-ufc-consensus-picks-weighted.md) | Daily Digest Check | {"field": "days", "daysInterval": 1, "triggerAtHour": 18, "triggerAtMinute": 0} | Australia/Melbourne |
 | [UFC \| svc.health_sweep](workflows/svc-health-sweep.md) | Every Hour | {"field": "hours", "hoursInterval": 1, "triggerAtMinute": 5} | Australia/Sydney |
 

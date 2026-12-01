@@ -4,7 +4,8 @@
   "settings": {
     "executionOrder": "v1",
     "availableInMCP": true,
-    "errorWorkflow": "SrL8ScYMIBiJ9Gki"
+    "errorWorkflow": "SrL8ScYMIBiJ9Gki",
+    "timezone": "Australia/Sydney"
   },
   "tags": [],
   "description": "After each UFC card finishes, fetches ESPN results, grades winner picks and gradable props, stores the grades and sends a scorecard. Run every 2 hours by svc.health_sweep and on demand via /grade.",

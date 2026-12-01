@@ -12,7 +12,7 @@ Discover eligible prediction videos for the active event and save English transc
 - Draft version: `58601e8e-2736-4e4b-9e7d-fb44f4a3eda7`
 - Snapshot: 2026-11-05. Published graph matched draft when read.
 - Nodes: 58
-- Timezone: `inherits instance timezone; not present in MCP snapshot`
+- Timezone: `Australia/Sydney`
 
 ## How it works
 

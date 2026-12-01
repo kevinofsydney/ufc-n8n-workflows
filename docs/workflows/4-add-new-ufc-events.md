@@ -12,7 +12,7 @@ Maintain the event catalogue by scraping the official UFC upcoming-events page.
 - Draft version: `64ddf529-c3c8-477e-b3c5-893aaa6812e7`
 - Snapshot: 2026-11-05. Published graph matched draft when read.
 - Nodes: 14
-- Timezone: `inherits instance timezone; not present in MCP snapshot`
+- Timezone: `Australia/Sydney`
 
 ## How it works
 

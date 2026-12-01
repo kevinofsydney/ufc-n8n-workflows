@@ -85,7 +85,7 @@ write('inventory/manifest.json',json.dumps({'snapshotDate':'2026-11-05','workflo
 index='# Workflow catalogue\n\nAll 29 UFC workflows visible through MCP were read directly from the live instance on 2026-11-05. Every workflow was published and its published graph matched its current draft. This is a point-in-time reference, not automatic synchronization.\n\n'
 index+=table([['Workflow','Nodes','Purpose'],['---']*3]+[[link(id,'workflows/'),len(w['nodes']),profiles[id][0]] for id,w in sorted(workflows.items(),key=lambda x:x[1]['name'])])
 write('docs/workflows.md',index)
-schedule='# Schedules\n\nTimes below are configured wall-clock values. An explicit workflow timezone wins; otherwise n8n uses the instance default, which was not supplied in the MCP workflow snapshots. Do not infer Sydney time from workflow names or owner location. Confirm the instance timezone before converting inherited schedules to local time. Weekday numbers: 0 Sunday, 1 Monday, …, 6 Saturday. Missing weekly days default to Sunday; missing minutes default to zero.\n\n'
+schedule='# Schedules\n\nTimes below are configured wall-clock values. Every timed workflow sets its own timezone. The cloud instance default is also Australia/Sydney (confirmed on 1 December 2026 from run times), but give any new schedule an explicit timezone so it behaves the same on another instance. Weekday numbers: 0 Sunday, 1 Monday, …, 6 Saturday. Missing weekly days default to Sunday; missing minutes default to zero.\n\n'
 rows=[]
 for id,w in sorted(workflows.items(),key=lambda x:x[1]['name']):
  for n in w['nodes']:

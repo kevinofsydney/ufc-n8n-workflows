@@ -428,6 +428,24 @@
         "name": "threshold_usd",
         "type": "number",
         "index": 1
+      },
+      {
+        "id": "qHnHSLiEJnIfk09k",
+        "name": "used_count",
+        "type": "number",
+        "index": 7
+      },
+      {
+        "id": "SWYsu30VWCVL9QU6",
+        "name": "limit_count",
+        "type": "number",
+        "index": 8
+      },
+      {
+        "id": "ZWHyZpagPGP8zVwZ",
+        "name": "checkpoint",
+        "type": "string",
+        "index": 9
       }
     ]
   },

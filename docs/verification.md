@@ -63,7 +63,7 @@ Those historical tests substantiate the recent ingestion change; they do not cer
 
 ## Known limits recorded from the source
 
-- Several schedules inherit an instance timezone absent from the MCP snapshots.
+- Every timed workflow sets Australia/Sydney explicitly (1 December 2026); the cloud instance default was confirmed as Sydney from run times.
 - Capture and analysis are separate workers; acknowledgements are not completion results.
 - Multi-table/sheet state changes are not a single transaction. Verification signals/read-back differ by service.
 - Automatic failure retry uses empty input and need not preserve the exact original manual target.

@@ -53,7 +53,8 @@ Make these in this repository and on the homelab instance only. The cloud workfl
    - Execution links built in `2. Extract…` and `3. Analyse…` should use the homelab editor address. Store it in one place, such as a Set node or a data-table setting, not scattered string literals.
 4. **Error workflow:** after import, set `settings.errorWorkflow` on every caller to the new ID of `svc.alert_failure`.
 5. **Heartbeat:** add a final HTTP request to `svc.health_sweep` that pings an external heartbeat URL. Store the URL as a credential.
-6. **Timezone:** schedules without their own timezone follow the instance default. Confirm the cloud default in its settings and set `N8N_TIMEZONE` to match before publishing.
+6. **Timezone:** done on 1 December. Every timed workflow sets Australia/Sydney itself, and the cloud default was confirmed as Sydney from run times. Set `N8N_TIMEZONE=Australia/Sydney` on the homelab anyway, for anything new.
+7. **Execution quota count:** `svc.health_sweep` counts executions against the cloud Starter limit (see [monitoring](monitoring.md#execution-quota)). The homelab has no limit: disconnect the `Read Execution Usage` branch there, or it alerts against a quota that does not apply.
 
 ## Migration procedure
 
@@ -110,6 +111,8 @@ Done on 1 December. The Starter plan counts only top-level executions, so five t
 | `9. OpenRouter Balance` at 09:00 and 21:00 (~60) | Started by the sweep at those hours (free) |
 
 Capture, analysis, add-events, consensus and set-active keep their own schedules (about 190 a month). That leaves about 900 a month plus Telegram commands, enough to keep the cloud running until the plan ends on 20 January.
+
+Since 1 December the sweep also counts top-level executions each hour and warns on Telegram when the month is on pace to pass 2,500, and at 70% and 90% (see [monitoring](monitoring.md#execution-quota)).
 
 The trade-offs: health alerts can arrive up to an hour after a problem starts instead of 30 minutes, and a retried error is closed after up to about 1h45m instead of about 75 minutes.
 

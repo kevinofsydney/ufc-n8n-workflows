@@ -24,7 +24,7 @@ The Telegram owner ID is configured in multiple router/service/code locations, n
 
 ## Schedules and costs
 
-See [exact schedules](schedules.md). Several core workflows inherit an instance timezone not present in the MCP snapshot. The credit monitor and several services explicitly set Australia/Sydney. Confirm the instance default before interpreting inherited wall-clock times.
+See [exact schedules](schedules.md). Every timed workflow sets Australia/Sydney explicitly, which is also the cloud instance default.
 
 YouTube discovery normally needs one channels request plus playlist page requests for each channel. The verified migration scan used 26 reads: one channels request and 25 playlist pages across 13 channels. The configured maximum is 141 requests per scan before HTTP retries. More uploads or missing dates can increase page depth; a safety-cap hit is reported incomplete.
 
