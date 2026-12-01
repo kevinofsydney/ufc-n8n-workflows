@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const code=readFileSync(new URL('../source/svc-auto-resolve-incidents/03-select-stale-incidents.js',import.meta.url),'utf8');
+const code=readFileSync(new URL('../source/svc-auto-resolve-incidents/02-select-stale-incidents.js',import.meta.url),'utf8');
 const ago=h=>new Date(Date.now()-h*3600e3).toISOString();
 function run(incidents,states=[{}]){
  const nodes={'Read All Incidents':incidents,'Read Card State':states};

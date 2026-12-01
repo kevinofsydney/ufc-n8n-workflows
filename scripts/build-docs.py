@@ -92,6 +92,12 @@ for id,w in sorted(workflows.items(),key=lambda x:x[1]['name']):
   if n['type'].endswith('.scheduleTrigger'):
    for rule in n['parameters']['rule']['interval']:rows.append([link(id,'workflows/'),n['name'],json.dumps(rule),w.get('settings',{}).get('timezone','instance default')])
 schedule+=table([['Workflow','Trigger','Configured rule','Timezone'],['---']*4]+rows)
+schedule+='\n\n## Jobs started by the hourly health sweep\n\nThe n8n Cloud Starter plan counts only top-level executions, and sub-workflow runs are free. So instead of timers of their own, these jobs are started by [svc.health_sweep](workflows/svc-health-sweep.md) from its hourly schedule, without waiting and with continue-on-error. Hours are Sydney time. Runs of the sweep through its Run Sweep trigger do not start them.\n\n'
+schedule+=table([['Workflow','When the sweep starts it','Sweep node'],['---']*3,
+ [link('gfR9qKH6xCTJXzcg','workflows/'),'Every hour','Run Auto-Resolve'],
+ [link('ID44VEOFRj2lKTuv','workflows/'),'Even hours (it still acts only in the 72 hours before the event)','Run Fight-Week Card Check'],
+ [link('PulwhLsIZhfvCGxl','workflows/'),'Even hours, with an empty item so it runs as a scheduled grade','Run Grade Picks'],
+ [link('f2CKNtQUpZ5Rm80Z','workflows/'),'09:00 and 21:00, with scheduled: true','Run OpenRouter Balance']])
 write('docs/schedules.md',schedule)
 used={n['parameters']['dataTableId']['value'] for w in workflows.values() for n in w['nodes'] if isinstance(n.get('parameters',{}).get('dataTableId'),dict)}
 tables=[t for t in json.loads((ROOT/'.private/tables.json').read_text())['data'] if t['id'] in used]

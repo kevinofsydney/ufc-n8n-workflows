@@ -9,19 +9,8 @@
     "callerPolicy": "workflowsFromSameOwner"
   },
   "tags": [],
-  "description": "Every 30 minutes, checks for problems that never raise an error (missed or stuck runs, card and video issues), keeps ufc_incidents up to date and resolves cleared incidents.",
+  "description": "Hourly: finds problems that never raise an error, maintains ufc_incidents, and starts auto-resolve (hourly), fight-week card check and grading (2-hourly) and the credit check (09:00, 21:00).",
   "connections": {
-    "Every 30 Minutes": {
-      "main": [
-        [
-          {
-            "node": "Read Pipeline Runs",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Run Sweep": {
       "main": [
         [
@@ -141,12 +130,65 @@
           }
         ]
       ]
+    },
+    "Every Hour": {
+      "main": [
+        [
+          {
+            "node": "Read Pipeline Runs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Run Auto-Resolve",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Card Check and Grading Due",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Credit Check Due",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Card Check and Grading Due": {
+      "main": [
+        [
+          {
+            "node": "Run Fight-Week Card Check",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Run Grade Picks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Credit Check Due": {
+      "main": [
+        [
+          {
+            "node": "Run OpenRouter Balance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "nodes": [
     {
       "id": "1f0a9b05-0004-4175-9119-0deedfedfe50",
-      "name": "Every 30 Minutes",
+      "name": "Every Hour",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -157,8 +199,9 @@
         "rule": {
           "interval": [
             {
-              "field": "minutes",
-              "minutesInterval": 30
+              "field": "hours",
+              "hoursInterval": 1,
+              "triggerAtMinute": 5
             }
           ]
         }
@@ -683,6 +726,128 @@
       },
       "onError": "continueRegularOutput",
       "executeOnce": true
+    },
+    {
+      "id": "2de038b8-eccc-497a-9b4b-0f4600557c1a",
+      "name": "Run Auto-Resolve",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        224,
+        -460
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gfR9qKH6xCTJXzcg",
+          "cachedResultName": "UFC | svc.auto_resolve_incidents"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "6bb5ed83-5dc7-4e5c-b79d-8590704b9b43",
+      "name": "Card Check and Grading Due",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        -320
+      ],
+      "parameters": {
+        "jsCode": "// The fight-week card check and grading run every second hour (even hours, Sydney time), as their own\n// 2-hour schedules did. An empty item makes 7. Grade Picks behave as a scheduled run, not a /grade request.\nreturn $now.setZone('Australia/Sydney').hour % 2 === 0 ? [{ json: {} }] : [];"
+      }
+    },
+    {
+      "id": "a85d2831-9d3c-4546-b040-b60a39878048",
+      "name": "Run Fight-Week Card Check",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        -380
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ID44VEOFRj2lKTuv",
+          "cachedResultName": "UFC | 10. Fight-Week Card Check"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0850ab64-0972-45e3-8300-392c90565cdf",
+      "name": "Run Grade Picks",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        -260
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "PulwhLsIZhfvCGxl",
+          "cachedResultName": "UFC | 7. Grade Picks"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5b3d1b0f-50e0-432f-b436-f815e9f0e406",
+      "name": "Credit Check Due",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        -160
+      ],
+      "parameters": {
+        "jsCode": "// OpenRouter credit check at 09:00 and 21:00 Sydney, as its own schedule did. scheduled: true keeps the\n// scheduled notification rules (alert only when low).\nconst hour = $now.setZone('Australia/Sydney').hour;\nreturn hour === 9 || hour === 21 ? [{ json: { scheduled: true } }] : [];"
+      }
+    },
+    {
+      "id": "85e0855f-4ac9-42a0-8b2d-6fffb08d7b21",
+      "name": "Run OpenRouter Balance",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        -160
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "f2CKNtQUpZ5Rm80Z",
+          "cachedResultName": "UFC | 9. OpenRouter Balance"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
     }
   ],
   "nodeGroups": [

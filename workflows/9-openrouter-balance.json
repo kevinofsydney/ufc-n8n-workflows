@@ -43,17 +43,6 @@
         ]
       ]
     },
-    "Check Credit Morning and Evening": {
-      "main": [
-        [
-          {
-            "node": "Read Credit Monitor State",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Read Credit Monitor State": {
       "main": [
         [
@@ -247,26 +236,6 @@
       }
     },
     {
-      "id": "16d9dfc3-45bc-4adb-82e0-2554fe0274d4",
-      "name": "Check Credit Morning and Evening",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.4,
-      "position": [
-        0,
-        0
-      ],
-      "parameters": {
-        "rule": {
-          "interval": [
-            {
-              "field": "cronExpression",
-              "expression": "0 9,21 * * *"
-            }
-          ]
-        }
-      }
-    },
-    {
       "id": "475cb93c-7a20-475c-8532-5f393409ee0c",
       "name": "Read Credit Monitor State",
       "type": "n8n-nodes-base.dataTable",
@@ -309,7 +278,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "let request={};let scheduled=true;try {request=$('When Called').first().json;scheduled=false;}catch{}\nconst state=$input.all().map(item=>item.json).find(row=>row.monitor_key==='openrouter')||{};\nreturn [{json:{...request,is_scheduled:scheduled,monitor_state:state,threshold_usd:Number(state.threshold_usd??5)}}];"
+        "jsCode": "// A run from the router is an explicit request. The schedule, or svc.health_sweep passing scheduled: true,\n// is a scheduled check.\nlet request={};let scheduled=true;try {request=$('When Called').first().json||{};scheduled=request.scheduled===true;}catch{}\nif(scheduled)request={};\nconst state=$input.all().map(item=>item.json).find(row=>row.monitor_key==='openrouter')||{};\nreturn [{json:{...request,is_scheduled:scheduled,monitor_state:state,threshold_usd:Number(state.threshold_usd??5)}}];"
       }
     },
     {

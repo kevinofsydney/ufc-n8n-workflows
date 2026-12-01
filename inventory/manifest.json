@@ -19,10 +19,10 @@
       "file": "workflows/10-fight-week-card-check.json",
       "documentation": "docs/workflows/10-fight-week-card-check.md",
       "active": true,
-      "activeVersionId": "3569124a-bab0-4ddc-b43d-aa3f74e1261b",
-      "versionId": "3569124a-bab0-4ddc-b43d-aa3f74e1261b",
+      "activeVersionId": "7a699e5b-c5ad-4076-ab05-c0ea96aa3b29",
+      "versionId": "7a699e5b-c5ad-4076-ab05-c0ea96aa3b29",
       "nodeCount": 10,
-      "snapshotSha256": "ed37f9f929d903550d3d28988f7d55c149d01cbb30af7c8221fcd4774f492afb"
+      "snapshotSha256": "46ad1f69f4a7f1e091995a36798ca4421a2f32b59633d915d86f9c95e2ee83fe"
     },
     {
       "id": "y20ZZYzBVS6y8kC0",
@@ -85,10 +85,10 @@
       "file": "workflows/7-grade-picks.json",
       "documentation": "docs/workflows/7-grade-picks.md",
       "active": true,
-      "activeVersionId": "5931bebc-95e7-49ae-ad85-ed8107db8ace",
-      "versionId": "5931bebc-95e7-49ae-ad85-ed8107db8ace",
-      "nodeCount": 24,
-      "snapshotSha256": "cb6868c76b6b8fdc57c0a066f0d099917d523b0f97a61b7506a595043590a957"
+      "activeVersionId": "0411e7fa-974e-4054-9404-a68f81fea714",
+      "versionId": "0411e7fa-974e-4054-9404-a68f81fea714",
+      "nodeCount": 23,
+      "snapshotSha256": "7ce90dfd23f03bb1d2bef9b6f38fc1b58b927c9dac53b98f10300c4981b57e72"
     },
     {
       "id": "YeYpgLGiYlzCTopn",
@@ -107,10 +107,10 @@
       "file": "workflows/9-openrouter-balance.json",
       "documentation": "docs/workflows/9-openrouter-balance.md",
       "active": true,
-      "activeVersionId": "e962135f-653e-44e7-bb88-36345cffb380",
-      "versionId": "e962135f-653e-44e7-bb88-36345cffb380",
-      "nodeCount": 12,
-      "snapshotSha256": "d6da3b41de3b4c5f979205c9e9275c3fc871167121aae362c5d05459f44081ec"
+      "activeVersionId": "0ec10f0a-d775-4dec-b78d-7c163e965669",
+      "versionId": "0ec10f0a-d775-4dec-b78d-7c163e965669",
+      "nodeCount": 11,
+      "snapshotSha256": "3ad0c822801233d5d8d975f6fa9ab1f39710b5befa5124c64d93169a2a41ab6f"
     },
     {
       "id": "JcNXgWql9K4RrHm9",
@@ -151,10 +151,10 @@
       "file": "workflows/svc-auto-resolve-incidents.json",
       "documentation": "docs/workflows/svc-auto-resolve-incidents.md",
       "active": true,
-      "activeVersionId": "4c68352b-b86f-46d6-965c-a8559cdec7ef",
-      "versionId": "4c68352b-b86f-46d6-965c-a8559cdec7ef",
+      "activeVersionId": "ae621aaf-4914-4ac9-997e-23fcd5984450",
+      "versionId": "ae621aaf-4914-4ac9-997e-23fcd5984450",
       "nodeCount": 7,
-      "snapshotSha256": "00048c12200dfcba431c3808ed8964574b2d47679ff9f1a44e190bd9a37d9555"
+      "snapshotSha256": "0083bfa4c0b37668c9d88624047fcc70815fc1788839b238a90242e5175413c8"
     },
     {
       "id": "IodUUBrjWAVd0cHi",
@@ -217,10 +217,10 @@
       "file": "workflows/svc-health-sweep.json",
       "documentation": "docs/workflows/svc-health-sweep.md",
       "active": true,
-      "activeVersionId": "1f658ad5-19c6-44a7-a63f-250b0724085d",
-      "versionId": "1f658ad5-19c6-44a7-a63f-250b0724085d",
-      "nodeCount": 14,
-      "snapshotSha256": "c36abc5c098d184a34b571f317f683f6d203596ece349401291b99f8f419d2e5"
+      "activeVersionId": "0430c7c4-da7e-49a0-910e-1a4a7e2f5ceb",
+      "versionId": "0430c7c4-da7e-49a0-910e-1a4a7e2f5ceb",
+      "nodeCount": 20,
+      "snapshotSha256": "35431045f4e94db95fdbb4457cd1e75c2f4c740a8a658c6ee8ebbeda5fe63b16"
     },
     {
       "id": "neIv7kEoopd67GLj",
