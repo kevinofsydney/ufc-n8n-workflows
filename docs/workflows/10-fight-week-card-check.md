@@ -1,6 +1,6 @@
 # UFC | 10. Fight-Week Card Check
 
-Check and apply fight-card changes every two hours in the 72 hours before the active event.
+Check and apply fight-card changes every two hours in the 72 hours before the active event, when started by svc.health_sweep.
 
 [Workflow catalogue](../workflows.md) · [Open in n8n](https://N8N_INSTANCE.example/workflow/ID44VEOFRj2lKTuv) · [Sanitized snapshot](../../workflows/10-fight-week-card-check.json)
 
@@ -8,15 +8,15 @@ Check and apply fight-card changes every two hours in the 72 hours before the ac
 
 - Workflow ID: `ID44VEOFRj2lKTuv`
 - Published: `True`
-- Published version: `3569124a-bab0-4ddc-b43d-aa3f74e1261b`
-- Draft version: `3569124a-bab0-4ddc-b43d-aa3f74e1261b`
+- Published version: `7a699e5b-c5ad-4076-ab05-c0ea96aa3b29`
+- Draft version: `7a699e5b-c5ad-4076-ab05-c0ea96aa3b29`
 - Snapshot: 2026-11-05. Published graph matched draft when read.
 - Nodes: 10
 - Timezone: `inherits instance timezone; not present in MCP snapshot`
 
 ## How it works
 
-1. Every two hours, read the active event and any analysis run still marked running.
+1. Every two hours (even Sydney hours), when started by svc.health_sweep, read the active event and any analysis run still marked running.
 2. Continue only for exactly one active event whose main card starts within 72 hours and has not started, and when no analysis run started in the last hour is still running.
 3. Ensure the event spreadsheet and Fight Card, then for a READY or PRESERVED card run svc.detect_card_changes, svc.apply_card_changes and svc.sync_bout_ids, exactly as analysis does.
 
@@ -29,18 +29,10 @@ Analysis checks the card only one to three times a day, and a removal needs two 
 ```json
 [
   {
-    "name": "Every 2 Hours",
-    "type": "n8n-nodes-base.scheduleTrigger",
+    "name": "Run From Sweep",
+    "type": "n8n-nodes-base.executeWorkflowTrigger",
     "parameters": {
-      "rule": {
-        "interval": [
-          {
-            "field": "hours",
-            "hoursInterval": 2,
-            "triggerAtMinute": 5
-          }
-        ]
-      }
+      "inputSource": "passthrough"
     }
   }
 ]
@@ -50,7 +42,7 @@ Passthrough triggers accept caller JSON rather than enforcing a declared field s
 
 ## Connections to other workflows
 
-Called by: No static caller in the exported workflows; entry may be scheduled, external, dynamic or error-driven.
+Called by: [UFC | svc.health_sweep](svc-health-sweep.md) via `Run Fight-Week Card Check`
 
 - `Ensure UFC Fight Card` → [UFC | svc.ensure_event_spreadsheet](svc-ensure-event-spreadsheet.md); waitForSubWorkflow=`True`; node type `n8n-nodes-base.executeWorkflow`.
 - `Detect Card Changes` → [UFC | svc.detect_card_changes](svc-detect-card-changes.md); waitForSubWorkflow=`True`; node type `n8n-nodes-base.executeWorkflow`.
@@ -72,16 +64,16 @@ Terminal nodes in the saved graph: `Sync Bout IDs`. Terminal nodes include notif
 
 | # | Node | Type | Action / source | Execution settings |
 | --- | --- | --- | --- | --- |
-| 1 | Every 2 Hours | scheduleTrigger |  |  |
-| 2 | Get Active UFC Event | dataTable | get ufc_events | executeOnce=True |
-| 3 | Get Running Analysis | dataTable | get ufc_pipeline_runs | alwaysOutputData=True, executeOnce=True |
-| 4 | Fight Week Only | code | [JavaScript](../../source/10-fight-week-card-check/04-fight-week-only.js) |  |
-| 5 | Ensure UFC Fight Card | executeWorkflow | LuALxCWYzByUY2Iq |  |
-| 6 | Fight Card Ready? | if |  |  |
-| 7 | Detect Card Changes | executeWorkflow | UDRrGRyeFPL9Lk3S | onError=continueErrorOutput |
-| 8 | Apply Card Changes | executeWorkflow | jWFGMw2faC2zLseh | onError=continueErrorOutput |
-| 9 | Sync Bout IDs | executeWorkflow | ya1uS9XFsrlhq6e3 |  |
-| 10 | Sticky Note 2bc237c7 | stickyNote |  |  |
+| 1 | Get Active UFC Event | dataTable | get ufc_events | executeOnce=True |
+| 2 | Get Running Analysis | dataTable | get ufc_pipeline_runs | alwaysOutputData=True, executeOnce=True |
+| 3 | Fight Week Only | code | [JavaScript](../../source/10-fight-week-card-check/03-fight-week-only.js) |  |
+| 4 | Ensure UFC Fight Card | executeWorkflow | LuALxCWYzByUY2Iq |  |
+| 5 | Fight Card Ready? | if |  |  |
+| 6 | Detect Card Changes | executeWorkflow | UDRrGRyeFPL9Lk3S | onError=continueErrorOutput |
+| 7 | Apply Card Changes | executeWorkflow | jWFGMw2faC2zLseh | onError=continueErrorOutput |
+| 8 | Sync Bout IDs | executeWorkflow | ya1uS9XFsrlhq6e3 |  |
+| 9 | Sticky Note 2bc237c7 | stickyNote |  |  |
+| 10 | Run From Sweep | executeWorkflowTrigger |  |  |
 
 ## Exact graph edges
 
@@ -89,7 +81,6 @@ Main output indexes are zero-based. If outputs 0/1 mean true/false for an If nod
 
 | From | Connection | Output | To | Input |
 | --- | --- | --- | --- | --- |
-| Every 2 Hours | main | 0 | Get Active UFC Event | 0 |
 | Get Active UFC Event | main | 0 | Get Running Analysis | 0 |
 | Get Running Analysis | main | 0 | Fight Week Only | 0 |
 | Fight Week Only | main | 0 | Ensure UFC Fight Card | 0 |
@@ -97,9 +88,10 @@ Main output indexes are zero-based. If outputs 0/1 mean true/false for an If nod
 | Fight Card Ready? | main | 0 | Detect Card Changes | 0 |
 | Detect Card Changes | main | 0 | Apply Card Changes | 0 |
 | Apply Card Changes | main | 0 | Sync Bout IDs | 0 |
+| Run From Sweep | main | 0 | Get Active UFC Event | 0 |
 
 ## Code and configuration
 
-- `Fight Week Only`: [source](../../source/10-fight-week-card-check/04-fight-week-only.js)
+- `Fight Week Only`: [source](../../source/10-fight-week-card-check/03-fight-week-only.js)
 
 Full parameter expressions, sheet ranges, table filters, prompt/schema definitions and credential names are in the sanitized JSON snapshot. Credential IDs and values, webhook IDs, execution data and pinned data are excluded. Rebind credentials and environment-specific resources before importing. [Restore procedure](../operations.md#restore-or-clone).

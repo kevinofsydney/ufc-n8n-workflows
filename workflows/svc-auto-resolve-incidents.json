@@ -6,19 +6,8 @@
     "availableInMCP": true
   },
   "tags": [],
-  "description": "Every 30 minutes, closes error-sourced ufc_incidents rows with no recurrence in 12 hours and sends the owner a short summary. Never closes owner-reported or test incidents.",
+  "description": "Run hourly by svc.health_sweep: closes error-sourced ufc_incidents rows with no recurrence in 12 hours and sends the owner a short summary. Never closes owner-reported or test incidents.",
   "connections": {
-    "Every 30 Minutes": {
-      "main": [
-        [
-          {
-            "node": "Read All Incidents",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Select Stale Incidents": {
       "main": [
         [
@@ -73,29 +62,20 @@
           }
         ]
       ]
+    },
+    "Run From Sweep": {
+      "main": [
+        [
+          {
+            "node": "Read All Incidents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "nodes": [
-    {
-      "id": "5115a887-3898-4e78-9f8d-79f918cb4b91",
-      "name": "Every 30 Minutes",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.3,
-      "position": [
-        0,
-        0
-      ],
-      "parameters": {
-        "rule": {
-          "interval": [
-            {
-              "field": "minutes",
-              "minutesInterval": 30
-            }
-          ]
-        }
-      }
-    },
     {
       "id": "680b4316-2168-4c15-8c85-24dd0fc7e1ce",
       "name": "Read All Incidents",
@@ -270,6 +250,19 @@
       },
       "alwaysOutputData": true,
       "executeOnce": true
+    },
+    {
+      "id": "e977eca1-620b-474a-960a-caf9b90e0b7d",
+      "name": "Run From Sweep",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
     }
   ],
   "nodeGroups": []

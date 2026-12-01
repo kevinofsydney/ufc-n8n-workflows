@@ -5,7 +5,8 @@ Handover for any agent continuing this work. Last updated 24 November 2026. Sinc
 ## Why and when
 
 - The cloud instance is on the Starter plan: **2,500 production executions a month**. November used 2,751, and executions have been blocked since **07:47 UTC on 21 November**. The quota resets on **1 December**.
-- The schedules alone fire about **130 times a day (around 3,900 a month)**. The two 30-minute jobs, `svc.health_sweep` and `svc.auto_resolve_incidents`, account for about 2,900 of those. December's quota will run out around mid-month unless that changes.
+- Until 1 December the schedules alone fired about **130 times a day (around 3,900 a month)**. The two 30-minute jobs, `svc.health_sweep` and `svc.auto_resolve_incidents`, accounted for about 2,900 of those. Only top-level executions count; sub-workflow runs are free.
+- **Fixed on 1 December:** `svc.health_sweep` now runs hourly and starts auto-resolve, the fight-week card check, grading and the credit check as sub-workflows. Expected use is about 900 a month plus Telegram commands. See [Stretch the cloud quota](#before-decommissioning-stretch-the-cloud-quota).
 - The blocked window had these effects:
   - UFC Doha (21 November) was not graded.
   - `1. Set Active UFC Event` did not run on Sunday 23 November, so UFC Riyadh (5 December) has no spreadsheet and no captured videos.
@@ -98,7 +99,21 @@ Once the homelab has handled at least one full card and the owner is satisfied:
 
 ## Before decommissioning: stretch the cloud quota
 
-From 1 December, running `svc.health_sweep` and `svc.auto_resolve_incidents` hourly instead of every 30 minutes would save about 1,450 executions a month. That keeps the cloud running alongside the homelab for most or all of December. The homelab has no execution cap, so its schedules can stay at 30 minutes.
+Done on 1 December. The Starter plan counts only top-level executions, so five timers became one:
+
+| Before | After |
+| --- | --- |
+| `svc.health_sweep` every 30 min (~1,440 a month) | Hourly (~720 a month) |
+| `svc.auto_resolve_incidents` every 30 min (~1,440) | Started by the sweep every hour (free) |
+| `10. Fight-Week Card Check` every 2 h (~360) | Started by the sweep on even hours (free) |
+| `7. Grade Picks` every 2 h (~360) | Started by the sweep on even hours (free) |
+| `9. OpenRouter Balance` at 09:00 and 21:00 (~60) | Started by the sweep at those hours (free) |
+
+Capture, analysis, add-events, consensus and set-active keep their own schedules (about 190 a month). That leaves about 900 a month plus Telegram commands, enough to keep the cloud running until the plan ends on 20 January.
+
+The trade-offs: health alerts can arrive up to an hour after a problem starts instead of 30 minutes, and a retried error is closed after up to about 1h45m instead of about 75 minutes.
+
+The homelab import uses this repository's snapshots, so it gets the same structure. That is harmless there, and keeps the two instances alike.
 
 ## Follow-on: Fight Analyser expert picks
 

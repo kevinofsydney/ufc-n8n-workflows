@@ -4,7 +4,7 @@
 
 The shared `svc.alert_failure` workflow is configured as the Error Trigger handler for the workflows that reference it in settings. It handles production errors; a manual test or an error deliberately continued on a node output may not invoke it. Those are separate from the application-level capture/analysis run ledger.
 
-Capture explicitly reports API channel failures, even when n8n can finish the execution. Empty scans finish as idle, with an explicit Telegram message. `svc.health_sweep` checks stored state every 30 minutes for conditions that otherwise might not throw an exception.
+Capture explicitly reports API channel failures, even when n8n can finish the execution. Empty scans finish as idle, with an explicit Telegram message. `svc.health_sweep` checks stored state every hour for conditions that otherwise might not throw an exception. Its hourly schedule also starts `svc.auto_resolve_incidents`, the fight-week card check, grading and the OpenRouter credit check (see [schedules](schedules.md#jobs-started-by-the-hourly-health-sweep)).
 
 ## Failure handler policy
 

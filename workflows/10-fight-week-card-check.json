@@ -7,19 +7,8 @@
     "errorWorkflow": "SrL8ScYMIBiJ9Gki"
   },
   "tags": [],
-  "description": "Checks and applies UFC fight-card changes every two hours in the 72 hours before the active event.",
+  "description": "Run every 2 hours by svc.health_sweep: checks and applies UFC fight-card changes in the 72 hours before the active event.",
   "connections": {
-    "Every 2 Hours": {
-      "main": [
-        [
-          {
-            "node": "Get Active UFC Event",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Get Active UFC Event": {
       "main": [
         [
@@ -96,30 +85,20 @@
           }
         ]
       ]
+    },
+    "Run From Sweep": {
+      "main": [
+        [
+          {
+            "node": "Get Active UFC Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "nodes": [
-    {
-      "id": "9afdaffc-9334-4be8-a5d9-03ded2bdca24",
-      "name": "Every 2 Hours",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.3,
-      "position": [
-        0,
-        300
-      ],
-      "parameters": {
-        "rule": {
-          "interval": [
-            {
-              "field": "hours",
-              "hoursInterval": 2,
-              "triggerAtMinute": 5
-            }
-          ]
-        }
-      }
-    },
     {
       "id": "a787d08d-2739-4540-b3ae-069777aca24d",
       "name": "Get Active UFC Event",
@@ -343,6 +322,19 @@
         "color": 7,
         "width": 880,
         "height": 224
+      }
+    },
+    {
+      "id": "de94a6d8-be62-45fb-b813-c1c4d5a3ed6e",
+      "name": "Run From Sweep",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
       }
     }
   ],

@@ -8,10 +8,10 @@ Grade saved predictions against completed ESPN fight results and persist the his
 
 - Workflow ID: `PulwhLsIZhfvCGxl`
 - Published: `True`
-- Published version: `5931bebc-95e7-49ae-ad85-ed8107db8ace`
-- Draft version: `5931bebc-95e7-49ae-ad85-ed8107db8ace`
+- Published version: `0411e7fa-974e-4054-9404-a68f81fea714`
+- Draft version: `0411e7fa-974e-4054-9404-a68f81fea714`
 - Snapshot: 2026-11-05. Published graph matched draft when read.
-- Nodes: 24
+- Nodes: 23
 - Timezone: `inherits instance timezone; not present in MCP snapshot`
 
 ## How it works
@@ -25,26 +25,12 @@ Grade saved predictions against completed ESPN fight results and persist the his
 
 ## Important behavior and limits
 
-The four-hour gate alone does not prove all bouts finished; ESPN status and result matching remain necessary. Name matching uses normalized tokens and surnames. Read the grading source before changing rules such as exact over/under boundary behavior.
+The four-hour gate alone does not prove all bouts finished; ESPN status and result matching remain necessary. Name matching uses normalized tokens and surnames. Read the grading source before changing rules such as exact over/under boundary behavior. Scheduled runs come from svc.health_sweep every two hours: it calls Grade On Demand with an empty item, which the code treats as scheduled because it carries no request fields.
 
 ## Triggers and input contract
 
 ```json
 [
-  {
-    "name": "Every 2 Hours",
-    "type": "n8n-nodes-base.scheduleTrigger",
-    "parameters": {
-      "rule": {
-        "interval": [
-          {
-            "field": "hours",
-            "hoursInterval": 2
-          }
-        ]
-      }
-    }
-  },
   {
     "name": "Grade On Demand",
     "type": "n8n-nodes-base.executeWorkflowTrigger",
@@ -59,7 +45,7 @@ Passthrough triggers accept caller JSON rather than enforcing a declared field s
 
 ## Connections to other workflows
 
-Called by: [UFC | 5. Telegram Command Router](5-telegram-command-router.md) via `Run Grading`
+Called by: [UFC | 5. Telegram Command Router](5-telegram-command-router.md) via `Run Grading`, [UFC | svc.health_sweep](svc-health-sweep.md) via `Run Grade Picks`
 
 
 Configured error handler: [UFC | svc.alert_failure](svc-alert-failure.md). See [monitoring](../monitoring.md) for production Error Trigger behavior.
@@ -80,30 +66,29 @@ Terminal nodes in the saved graph: `Send Grading Note`, `Send Scorecard`. Termin
 
 | # | Node | Type | Action / source | Execution settings |
 | --- | --- | --- | --- | --- |
-| 1 | Every 2 Hours | scheduleTrigger |  |  |
-| 2 | Get Events | dataTable | get ufc_events |  |
-| 3 | Grade On Demand | executeWorkflowTrigger |  |  |
-| 4 | Pick Event To Grade | code | [JavaScript](../../source/7-grade-picks/04-pick-event-to-grade.js) | executeOnce=False |
-| 5 | Nothing To Grade? | if |  |  |
-| 6 | Send Grading Note | telegram | Telegram sendMessage |  |
-| 7 | Find ESPN Event | httpRequest | =https://site.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard?dates={{ DateTime.fromISO($json.event_datetime_local).minus({ days: 1 }).toFormat('yyyyLLdd') }}-{{ DateTime.fromISO($json.event_datetime_local).plus({ days: 1 }).toFormat('yyyyLLdd') }} |  |
-| 8 | Match ESPN Event | code | [JavaScript](../../source/7-grade-picks/08-match-espn-event.js) |  |
-| 9 | Can Grade? | if |  |  |
-| 10 | Get Fight Status | httpRequest | =https://sports.core.api.espn.com/v2/sports/mma/leagues/ufc/events/{{ $json.espn_event_id }}/competitions/{{ $json.espn_competition_id }}/status | onError=continueRegularOutput |
-| 11 | Build Fight Results | code | [JavaScript](../../source/7-grade-picks/11-build-fight-results.js) |  |
-| 12 | Save Fight Results | dataTable | upsert ufc_fight_results |  |
-| 13 | Read Picks | googleSheets | read Picks | alwaysOutputData=True, executeOnce=True |
-| 14 | Read Props | googleSheets | read Props | alwaysOutputData=True, executeOnce=True |
-| 15 | Grade Picks | code | [JavaScript](../../source/7-grade-picks/15-grade-picks.js) |  |
-| 16 | Has Pick Rows? | if |  |  |
-| 17 | Save Pick Grades | dataTable | upsert ufc_pick_grades |  |
-| 18 | Grade Props | code | [JavaScript](../../source/7-grade-picks/18-grade-props.js) |  |
-| 19 | Has Prop Rows? | if |  |  |
-| 20 | Save Prop Grades | dataTable | upsert ufc_prop_grades |  |
-| 21 | Mark Event Graded | dataTable | update ufc_events | executeOnce=True |
-| 22 | Build Scorecard | code | [JavaScript](../../source/7-grade-picks/22-build-scorecard.js) |  |
-| 23 | Should Notify? | if |  |  |
-| 24 | Send Scorecard | telegram | Telegram sendMessage |  |
+| 1 | Get Events | dataTable | get ufc_events |  |
+| 2 | Grade On Demand | executeWorkflowTrigger |  |  |
+| 3 | Pick Event To Grade | code | [JavaScript](../../source/7-grade-picks/03-pick-event-to-grade.js) | executeOnce=False |
+| 4 | Nothing To Grade? | if |  |  |
+| 5 | Send Grading Note | telegram | Telegram sendMessage |  |
+| 6 | Find ESPN Event | httpRequest | =https://site.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard?dates={{ DateTime.fromISO($json.event_datetime_local).minus({ days: 1 }).toFormat('yyyyLLdd') }}-{{ DateTime.fromISO($json.event_datetime_local).plus({ days: 1 }).toFormat('yyyyLLdd') }} |  |
+| 7 | Match ESPN Event | code | [JavaScript](../../source/7-grade-picks/07-match-espn-event.js) |  |
+| 8 | Can Grade? | if |  |  |
+| 9 | Get Fight Status | httpRequest | =https://sports.core.api.espn.com/v2/sports/mma/leagues/ufc/events/{{ $json.espn_event_id }}/competitions/{{ $json.espn_competition_id }}/status | onError=continueRegularOutput |
+| 10 | Build Fight Results | code | [JavaScript](../../source/7-grade-picks/10-build-fight-results.js) |  |
+| 11 | Save Fight Results | dataTable | upsert ufc_fight_results |  |
+| 12 | Read Picks | googleSheets | read Picks | alwaysOutputData=True, executeOnce=True |
+| 13 | Read Props | googleSheets | read Props | alwaysOutputData=True, executeOnce=True |
+| 14 | Grade Picks | code | [JavaScript](../../source/7-grade-picks/14-grade-picks.js) |  |
+| 15 | Has Pick Rows? | if |  |  |
+| 16 | Save Pick Grades | dataTable | upsert ufc_pick_grades |  |
+| 17 | Grade Props | code | [JavaScript](../../source/7-grade-picks/17-grade-props.js) |  |
+| 18 | Has Prop Rows? | if |  |  |
+| 19 | Save Prop Grades | dataTable | upsert ufc_prop_grades |  |
+| 20 | Mark Event Graded | dataTable | update ufc_events | executeOnce=True |
+| 21 | Build Scorecard | code | [JavaScript](../../source/7-grade-picks/21-build-scorecard.js) |  |
+| 22 | Should Notify? | if |  |  |
+| 23 | Send Scorecard | telegram | Telegram sendMessage |  |
 
 ## Exact graph edges
 
@@ -111,7 +96,6 @@ Main output indexes are zero-based. If outputs 0/1 mean true/false for an If nod
 
 | From | Connection | Output | To | Input |
 | --- | --- | --- | --- | --- |
-| Every 2 Hours | main | 0 | Get Events | 0 |
 | Get Events | main | 0 | Pick Event To Grade | 0 |
 | Grade On Demand | main | 0 | Get Events | 0 |
 | Pick Event To Grade | main | 0 | Nothing To Grade? | 0 |
@@ -140,11 +124,11 @@ Main output indexes are zero-based. If outputs 0/1 mean true/false for an If nod
 
 ## Code and configuration
 
-- `Pick Event To Grade`: [source](../../source/7-grade-picks/04-pick-event-to-grade.js)
-- `Match ESPN Event`: [source](../../source/7-grade-picks/08-match-espn-event.js)
-- `Build Fight Results`: [source](../../source/7-grade-picks/11-build-fight-results.js)
-- `Grade Picks`: [source](../../source/7-grade-picks/15-grade-picks.js)
-- `Grade Props`: [source](../../source/7-grade-picks/18-grade-props.js)
-- `Build Scorecard`: [source](../../source/7-grade-picks/22-build-scorecard.js)
+- `Pick Event To Grade`: [source](../../source/7-grade-picks/03-pick-event-to-grade.js)
+- `Match ESPN Event`: [source](../../source/7-grade-picks/07-match-espn-event.js)
+- `Build Fight Results`: [source](../../source/7-grade-picks/10-build-fight-results.js)
+- `Grade Picks`: [source](../../source/7-grade-picks/14-grade-picks.js)
+- `Grade Props`: [source](../../source/7-grade-picks/17-grade-props.js)
+- `Build Scorecard`: [source](../../source/7-grade-picks/21-build-scorecard.js)
 
 Full parameter expressions, sheet ranges, table filters, prompt/schema definitions and credential names are in the sanitized JSON snapshot. Credential IDs and values, webhook IDs, execution data and pinned data are excluded. Rebind credentials and environment-specific resources before importing. [Restore procedure](../operations.md#restore-or-clone).

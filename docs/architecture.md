@@ -67,7 +67,7 @@ flowchart TD
   Failure[Production execution error] --> Alert[svc.alert_failure]
   Alert --> Ledger[ufc_incidents and run/video state]
   Alert --> Retry[One bounded retry for selected transient errors]
-  Sweep[svc.health_sweep every 30 minutes] --> Ledger
+  Sweep[svc.health_sweep every hour] --> Ledger
   Sweep --> Diagnose[svc.diagnose_incident]
   Diagnose --> Claim[svc.list_incidents_to_diagnose]
   Claim --> Tools[Read-only evidence tools and execution summary]

@@ -7,19 +7,8 @@
     "errorWorkflow": "SrL8ScYMIBiJ9Gki"
   },
   "tags": [],
-  "description": "After each UFC card finishes, fetches the official results from ESPN, grades every picker's winner picks and gradable props, stores the grades in data tables, and sends a scorecard to Telegram. Runs every 2 hours and on demand via /grade.",
+  "description": "After each UFC card finishes, fetches ESPN results, grades winner picks and gradable props, stores the grades and sends a scorecard. Run every 2 hours by svc.health_sweep and on demand via /grade.",
   "connections": {
-    "Every 2 Hours": {
-      "main": [
-        [
-          {
-            "node": "Get Events",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Get Events": {
       "main": [
         [
@@ -281,26 +270,6 @@
     }
   },
   "nodes": [
-    {
-      "id": "bd508cc1-411d-47f9-a34f-3d0ee9d5e741",
-      "name": "Every 2 Hours",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.3,
-      "position": [
-        0,
-        0
-      ],
-      "parameters": {
-        "rule": {
-          "interval": [
-            {
-              "field": "hours",
-              "hoursInterval": 2
-            }
-          ]
-        }
-      }
-    },
     {
       "id": "65c01dc5-d07d-404c-9fb1-b01998c9dc4a",
       "name": "Get Events",

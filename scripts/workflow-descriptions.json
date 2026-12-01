@@ -77,7 +77,7 @@
       "Grade supported method, method-and-round, inside-distance, over/under rounds and duration props. Leave unsupported selections UNGRADED and unknown matches UNMATCHED.",
       "Upsert pick/prop grade rows, update the event grading marker and send a scorecard when configured."
     ],
-    "The four-hour gate alone does not prove all bouts finished; ESPN status and result matching remain necessary. Name matching uses normalized tokens and surnames. Read the grading source before changing rules such as exact over/under boundary behavior."
+    "The four-hour gate alone does not prove all bouts finished; ESPN status and result matching remain necessary. Name matching uses normalized tokens and surnames. Read the grading source before changing rules such as exact over/under boundary behavior. Scheduled runs come from svc.health_sweep every two hours: it calls Grade On Demand with an empty item, which the code treats as scheduled because it carries no request fields."
   ],
   "YeYpgLGiYlzCTopn": [
     "Report the all-time picker leaderboard from saved grades.",
@@ -91,12 +91,12 @@
   "f2CKNtQUpZ5Rm80Z": [
     "Answer credit-balance requests and monitor OpenRouter credit availability.",
     [
-      "Read the openrouter row in ufc_monitor_state and distinguish a scheduled check from an explicit request.",
+      "Read the openrouter row in ufc_monitor_state. A When Called run with scheduled: true (from svc.health_sweep) is a scheduled check; any other call is an explicit request.",
       "Query /api/v1/credits and /api/v1/key with the stored OpenRouter credential.",
       "Prefer account credits when permission allows; otherwise use the available key limit/usage information and label the source.",
       "Save the check, remaining balance and status. Notify according to Format Balance; default threshold is USD 5 and successful low-credit deliveries update last_alerted_at."
     ],
-    "The explicit schedule timezone is Australia/Sydney at 09:00 and 21:00. Key-limited credit information is not necessarily the whole-account balance. A missing balance is unknown, not zero."
+    "svc.health_sweep starts the scheduled check at 09:00 and 21:00 Sydney. Key-limited credit information is not necessarily the whole-account balance. A missing balance is unknown, not zero."
   ],
   "LuALxCWYzByUY2Iq": [
     "Return a valid event spreadsheet, reusing an existing copy before creating a new one.",
@@ -208,22 +208,23 @@
     "Error Triggers concern production execution failures, not every manual test or handled per-item error. The retry re-invokes the worker with empty input, not the original arbitrary request. Alert suppression currently treats any recently alerted sibling incident as a suppression candidate; do not assume it compares signatures across workflows."
   ],
   "oC1PuXuYb1pdeO0J": [
-    "Detect silent pipeline problems and maintain health incidents every 30 minutes.",
+    "Detect silent pipeline problems and maintain health incidents every hour, and start the other periodic jobs.",
     [
-      "Read events, videos, Fight Card state, pipeline runs and incidents.",
+      "Every hour at :05 (Sydney), read events, videos, Fight Card state, pipeline runs and incidents.",
       "Check capture/analysis run gaps over 38 hours, running ledger entries older than two hours, and whether exactly one event is active.",
       "Check missing event spreadsheets, cards not READY/PRESERVED within five days of start, NEEDS_REVIEW card changes, and changes pending more than 24 hours (6 hours within two days of the event).",
       "Check card checks: two UNAVAILABLE checks in a row or a 12-hour streak within five days of start (card_check_unavailable), and no recorded check for 8 hours within 72 hours of start (card_check_stale), and a UFC bout ESPN has not listed for over 6 hours in the last two days (card_bout_held).",
       "Check active-event videos PROCESSING over three hours and CARD_CHANGED re-analysis waiting over 13 hours.",
       "Upsert health incidents, send new/reopened or daily reminder alerts and resolve health conditions that clear. Resolve suitable error incidents when later success/idle evidence exists; retrying incidents use the configured 45-minute no-further-failure rule.",
-      "Dispatch diagnose_incident without waiting to investigate eligible incidents."
+      "Dispatch diagnose_incident without waiting to investigate eligible incidents.",
+      "On scheduled runs only, start svc.auto_resolve_incidents every hour, 10. Fight-Week Card Check and 7. Grade Picks on even Sydney hours, and 9. OpenRouter Balance at 09:00 and 21:00 Sydney, each without waiting and with continue-on-error."
     ],
-    "Thresholds intentionally differ from worker retry thresholds. The sweep reads the application's ledger rather than independently proving every n8n execution completed. Its retry-resolution rule infers success from no further failure, so read the recorded evidence."
+    "Thresholds intentionally differ from worker retry thresholds. The sweep reads the application's ledger rather than independently proving every n8n execution completed. Its retry-resolution rule infers success from no further failure, so read the recorded evidence. The scheduled jobs run as sub-workflows because the cloud Starter plan counts only top-level executions; one hourly sweep replaces five separate timers. Each started job keeps its own error workflow. Runs through Run Sweep do not start them."
   ],
   "gfR9qKH6xCTJXzcg": [
     "Close quiet error incidents, and card incidents only once a later card check succeeded.",
     [
-      "Every 30 minutes, read incidents and the fight-card state, and select unresolved error-sourced records with no recurrence for 12 hours.",
+      "Every hour, when started by svc.health_sweep, read incidents and the fight-card state, and select unresolved error-sourced records with no recurrence for 12 hours.",
       "Exclude owner-reported and test incidents.",
       "For incidents from the card services (detect, apply, sync, populate, ensure spreadsheet, fight-week check), also require a card check or build that succeeded after the incident was last seen. Without one, close only after 72 quiet hours and flag it.",
       "Set selected incidents resolved with an explanation and send a compact Telegram summary."
@@ -297,9 +298,9 @@
     "This records that a fix was made; it does not deploy a fix or verify all workflows. A recurring condition can reopen an incident."
   ],
   "ID44VEOFRj2lKTuv": [
-    "Check and apply fight-card changes every two hours in the 72 hours before the active event.",
+    "Check and apply fight-card changes every two hours in the 72 hours before the active event, when started by svc.health_sweep.",
     [
-      "Every two hours, read the active event and any analysis run still marked running.",
+      "Every two hours (even Sydney hours), when started by svc.health_sweep, read the active event and any analysis run still marked running.",
       "Continue only for exactly one active event whose main card starts within 72 hours and has not started, and when no analysis run started in the last hour is still running.",
       "Ensure the event spreadsheet and Fight Card, then for a READY or PRESERVED card run svc.detect_card_changes, svc.apply_card_changes and svc.sync_bout_ids, exactly as analysis does."
     ],
