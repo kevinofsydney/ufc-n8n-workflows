@@ -14,7 +14,7 @@ The durable application state is split between ten n8n data tables and one Googl
 | `ufc_pick_grades` | Winner-pick results keyed by pick ID | Grading; consumed by leaderboard and consensus record weighting |
 | `ufc_prop_grades` | Supported prop results keyed by prop ID | Grading; consumed by leaderboard |
 | `ufc_consensus_cache` | Explanation text, input hash, model and cost | Consensus workflow |
-| `ufc_monitor_state` | OpenRouter balance state and alert-delivery timestamp | Credit workflow |
+| `ufc_monitor_state` | OpenRouter balance state and alert-delivery timestamp; one `n8n_executions:YYYY-MM` row per month with the n8n execution count | Credit workflow; health sweep |
 | `ufc_incidents` | Error/health/owner incidents, recurrence, claims, diagnosis and resolution | Failure handler, sweep, diagnosis services and owner issue services |
 
 ## Keys and relationships

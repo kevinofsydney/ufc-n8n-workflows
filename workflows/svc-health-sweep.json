@@ -9,7 +9,7 @@
     "callerPolicy": "workflowsFromSameOwner"
   },
   "tags": [],
-  "description": "Hourly: finds problems that never raise an error, maintains ufc_incidents, and starts auto-resolve (hourly), fight-week card check and grading (2-hourly) and the credit check (09:00, 21:00).",
+  "description": "Hourly: finds problems that never raise an error, maintains ufc_incidents, counts n8n executions against the monthly quota, and starts auto-resolve, card check, grading and credit check.",
   "connections": {
     "Run Sweep": {
       "main": [
@@ -153,6 +153,11 @@
             "node": "Credit Check Due",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Read Execution Usage",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -178,6 +183,66 @@
         [
           {
             "node": "Run OpenRouter Balance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Execution Usage": {
+      "main": [
+        [
+          {
+            "node": "Prepare Usage Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Usage Query": {
+      "main": [
+        [
+          {
+            "node": "List Recent Executions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Recent Executions": {
+      "main": [
+        [
+          {
+            "node": "Count Executions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count Executions": {
+      "main": [
+        [
+          {
+            "node": "Save Execution Usage",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Quota Alert?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quota Alert?": {
+      "main": [
+        [
+          {
+            "node": "Send Quota Alert",
             "type": "main",
             "index": 0
           }
@@ -848,6 +913,255 @@
         }
       },
       "onError": "continueRegularOutput"
+    },
+    {
+      "id": "43307368-649e-4c71-bf27-b35f392a3cc3",
+      "name": "Read Execution Usage",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        500
+      ],
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "j1D3nXVJHbVZvnUh",
+          "cachedResultName": "ufc_monitor_state"
+        },
+        "matchType": "allConditions",
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "1487e464-2ee7-4000-bc69-fc5bef080fa6",
+      "name": "Prepare Usage Query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        500
+      ],
+      "parameters": {
+        "jsCode": "// Finds where the last execution count stopped. One ufc_monitor_state row per UTC month (the n8n Cloud quota\n// resets on the 1st), keyed n8n_executions:YYYY-MM. checkpoint holds the newest execution id already counted.\nconst rows=$input.all().map(item=>item.json).filter(row=>String(row.monitor_key||'').startsWith('n8n_executions:'));\nconst now=$now.toJSDate();\nconst monthStart=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1));\nconst checkpointId=Math.max(0,...rows.map(row=>Number(row.checkpoint)||0));\nconst lastChecked=rows.map(row=>row.last_checked_at?new Date(row.last_checked_at).getTime():0).reduce((a,b)=>Math.max(a,b),0);\n// Ask from 15 minutes before the last check, so a run that started just before it is not missed. The id filter\n// in Count Executions stops anything being counted twice. With no history, count from the start of the month.\nconst startedAfter=checkpointId&&lastChecked?new Date(lastChecked-15*60000):monthStart;\nreturn [{json:{rows,checkpoint_id:checkpointId,started_after:startedAfter.toISOString(),now:now.toISOString()}}];\n"
+      }
+    },
+    {
+      "id": "2e4fdadd-b117-4ff9-b805-9cfd1205f46d",
+      "name": "List Recent Executions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        672,
+        500
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://N8N_INSTANCE.example/mcp-server/http",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json, text/event-stream"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search_workflow_executions', arguments: { startedAfter: $json.started_after, limit: 200 } } }) }}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "name": "httpBearerAuth credential"
+        }
+      }
+    },
+    {
+      "id": "f66fbcda-82da-4302-a23b-9422846aa10f",
+      "name": "Count Executions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        500
+      ],
+      "parameters": {
+        "jsCode": "// Adds the executions started since the last sweep to this month's count, so the total survives n8n pruning\n// old executions. n8n Cloud counts only top-level runs: sub-workflow ('integrated') and manual runs are skipped.\n// Every other mode is counted, which may slightly overcount (for example error-workflow runs).\n// Alerts once per level each month: on pace to pass the limit (from the 7th), then 70% and 90% used.\nconst LIMIT=2500;\nconst RANK={'':0,pace:1,'70':2,'90':3};\nconst prep=$('Prepare Usage Query').first().json;\nconst raw=String($input.first().json.data??$input.first().json.body??'');\nconst line=raw.split('\\n').find(l=>l.startsWith('data: '));\nif(!line)throw new Error('The n8n MCP server returned no data.');\nconst rpc=JSON.parse(line.slice(6));\nif(rpc.error)throw new Error('n8n MCP error: '+JSON.stringify(rpc.error).slice(0,300));\nconst text=(rpc.result?.content||[]).map(c=>c.text||'').join('');\nif(rpc.result?.isError)throw new Error('n8n MCP error: '+text.slice(0,300));\nconst page=JSON.parse(text);\nconst listed=page.data||[];\nconst fresh=listed.filter(e=>Number(e.id)>prep.checkpoint_id);\nconst counted=fresh.filter(e=>!['integrated','manual'].includes(e.mode));\nconst now=new Date(prep.now);\nconst month=prep.now.slice(0,7);\nconst byMonth={[month]:0};\nfor(const e of counted){const m=String(e.startedAt||prep.now).slice(0,7);byMonth[m]=(byMonth[m]||0)+1;}\n// More than one page since the last check (the sweep missed many hours): the page holds the newest runs, so\n// estimate the older ones from this page's mix and add them to the month of the oldest run listed.\nlet estimated=0;\nif(page.nextCursor&&Number(page.count)>listed.length){\n estimated=Math.round((Number(page.count)-listed.length)*(fresh.length?counted.length/fresh.length:1));\n const m=String(listed.at(-1)?.startedAt||prep.now).slice(0,7);\n byMonth[m]=(byMonth[m]||0)+estimated;\n}\nconst checkpoint=String(Math.max(prep.checkpoint_id,...fresh.map(e=>Number(e.id))));\nconst monthStart=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1);\nconst monthEnd=Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1);\nconst resetLabel=new Date(monthEnd).toLocaleDateString('en-AU',{day:'numeric',month:'long',timeZone:'UTC'});\nconst fmt=n=>n.toLocaleString('en-US');\nreturn Object.entries(byMonth).map(([m,added])=>{\n const key='n8n_executions:'+m;\n const row=prep.rows.find(r=>r.monitor_key===key)||{};\n const used=(Number(row.used_count)||0)+added;\n const out={monitor_key:key,used_count:used,limit_count:LIMIT,checkpoint,status:row.status||'',\n  last_checked_at:prep.now,last_alerted_at:row.last_alerted_at||null,added,estimated:m===month?estimated:0,alert_message:''};\n if(m!==month)return {json:out};\n const elapsed=(now.getTime()-monthStart)/(monthEnd-monthStart);\n const projected=elapsed>0?Math.round(used/elapsed):used;\n const level=used>=LIMIT*0.9?'90':used>=LIMIT*0.7?'70':now.getUTCDate()>=7&&projected>=LIMIT?'pace':'';\n out.projected=projected;\n if(RANK[level]>RANK[out.status]){\n  const pct=Math.round(used/LIMIT*100);\n  out.alert_message=`<b>n8n executions: ${fmt(used)} of ${fmt(LIMIT)} used (${pct}%)</b>\\n`+\n   `On pace for about ${fmt(projected)} by the end of the month. The count resets on ${resetLabel} (UTC).\\n`+\n   (level==='pace'?'Nothing is blocked yet; check what is running more often than expected.':\n    `At ${fmt(LIMIT)} n8n stops every schedule and Telegram command until the reset.`)+\n   (estimated?`\\n(${fmt(estimated)} of these are estimated: the sweep missed several hours.)`:'');\n  out.status=level;out.last_alerted_at=prep.now;\n }\n return {json:out};\n});\n"
+      }
+    },
+    {
+      "id": "a409738f-7d75-484d-a994-793e605aed72",
+      "name": "Save Execution Usage",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        400
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "j1D3nXVJHbVZvnUh",
+          "cachedResultName": "ufc_monitor_state"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "monitor_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.monitor_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "monitor_key": "={{ $json.monitor_key }}",
+            "used_count": "={{ $json.used_count }}",
+            "limit_count": "={{ $json.limit_count }}",
+            "checkpoint": "={{ $json.checkpoint }}",
+            "status": "={{ $json.status }}",
+            "last_checked_at": "={{ $json.last_checked_at }}",
+            "last_alerted_at": "={{ $json.last_alerted_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "monitor_key",
+              "displayName": "monitor_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "used_count",
+              "displayName": "used_count",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "limit_count",
+              "displayName": "limit_count",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "checkpoint",
+              "displayName": "checkpoint",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "last_checked_at",
+              "displayName": "last_checked_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "last_alerted_at",
+              "displayName": "last_alerted_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "dbe98b28-8c23-4828-8acc-f160e793c570",
+      "name": "Quota Alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1120,
+        600
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.alert_message }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2621204c-f38a-4813-bb18-9ef768b388a5",
+      "name": "Send Quota Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1344,
+        600
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "0",
+        "text": "={{ $json.alert_message }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "name": "telegramApi credential"
+        }
+      }
     }
   ],
   "nodeGroups": [
@@ -863,6 +1177,20 @@
         "Sweep Pipeline Health"
       ],
       "description": "Read run logs, events, card states, videos and open incidents, then find problems that never raise an error."
+    },
+    {
+      "id": "15e109db-ea3a-4c07-91fc-c5085afa6e1c",
+      "name": "Execution quota",
+      "nodeNames": [
+        "Read Execution Usage",
+        "Prepare Usage Query",
+        "List Recent Executions",
+        "Count Executions",
+        "Save Execution Usage",
+        "Quota Alert?",
+        "Send Quota Alert"
+      ],
+      "description": "Counts this month's top-level n8n executions and warns on Telegram before the 2,500 Starter limit."
     }
   ]
 }

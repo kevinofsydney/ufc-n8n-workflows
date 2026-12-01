@@ -1,6 +1,6 @@
 # UFC | svc.health_sweep
 
-Detect silent pipeline problems and maintain health incidents every hour, and start the other periodic jobs.
+Detect silent pipeline problems and maintain health incidents every hour, count executions against the cloud quota, and start the other periodic jobs.
 
 [Workflow catalogue](../workflows.md) · [Open in n8n](https://N8N_INSTANCE.example/workflow/oC1PuXuYb1pdeO0J) · [Sanitized snapshot](../../workflows/svc-health-sweep.json)
 
@@ -8,10 +8,10 @@ Detect silent pipeline problems and maintain health incidents every hour, and st
 
 - Workflow ID: `oC1PuXuYb1pdeO0J`
 - Published: `True`
-- Published version: `0430c7c4-da7e-49a0-910e-1a4a7e2f5ceb`
-- Draft version: `0430c7c4-da7e-49a0-910e-1a4a7e2f5ceb`
+- Published version: `2ff00afa-ce52-4970-b0ea-89067b75372c`
+- Draft version: `2ff00afa-ce52-4970-b0ea-89067b75372c`
 - Snapshot: 2026-11-05. Published graph matched draft when read.
-- Nodes: 20
+- Nodes: 27
 - Timezone: `Australia/Sydney`
 
 ## How it works
@@ -24,10 +24,11 @@ Detect silent pipeline problems and maintain health incidents every hour, and st
 6. Upsert health incidents, send new/reopened or daily reminder alerts and resolve health conditions that clear. Resolve suitable error incidents when later success/idle evidence exists; retrying incidents use the configured 45-minute no-further-failure rule.
 7. Dispatch diagnose_incident without waiting to investigate eligible incidents.
 8. On scheduled runs only, start svc.auto_resolve_incidents every hour, 10. Fight-Week Card Check and 7. Grade Picks on even Sydney hours, and 9. OpenRouter Balance at 09:00 and 21:00 Sydney, each without waiting and with continue-on-error.
+9. On scheduled runs only, count top-level n8n executions started since the last sweep through the n8n MCP server, add them to this month's n8n_executions:YYYY-MM row in ufc_monitor_state, and alert on Telegram once when on pace to pass 2,500 (from the 7th) and at 70% and 90% used.
 
 ## Important behavior and limits
 
-Thresholds intentionally differ from worker retry thresholds. The sweep reads the application's ledger rather than independently proving every n8n execution completed. Its retry-resolution rule infers success from no further failure, so read the recorded evidence. The scheduled jobs run as sub-workflows because the cloud Starter plan counts only top-level executions; one hourly sweep replaces five separate timers. Each started job keeps its own error workflow. Runs through Run Sweep do not start them.
+Thresholds intentionally differ from worker retry thresholds. The sweep reads the application's ledger rather than independently proving every n8n execution completed. Its retry-resolution rule infers success from no further failure, so read the recorded evidence. The scheduled jobs run as sub-workflows because the cloud Starter plan counts only top-level executions; one hourly sweep replaces five separate timers. Each started job keeps its own error workflow. Runs through Run Sweep do not start them. The execution count skips sub-workflow and manual runs and counts every other mode, so it can run slightly high; it estimates the older runs when more than 200 arrived since the last check.
 
 ## Triggers and input contract
 
@@ -82,8 +83,10 @@ Configured error handler: [UFC | svc.alert_failure](svc-alert-failure.md). See [
 | Read Videos | ufc_videos | get |  |
 | Read Incidents | ufc_incidents | get |  |
 | Record Health Incident | ufc_incidents | upsert | incident_key, source, workflow_id, workflow_name, node_name, category, signature, last_message, status, occurrences, first_seen_at, last_seen_at, last_execution_id, last_execution_url, retry_count, last_retry_at, last_alerted_at, resolved_at, resolution |
+| Read Execution Usage | ufc_monitor_state | get |  |
+| Save Execution Usage | ufc_monitor_state | upsert | monitor_key, used_count, limit_count, checkpoint, status, last_checked_at, last_alerted_at |
 
-Terminal nodes in the saved graph: `Record Health Incident`, `Send Health Alert`, `Diagnose Unhandled Incidents`, `Run Auto-Resolve`, `Run Fight-Week Card Check`, `Run Grade Picks`, `Run OpenRouter Balance`. Terminal nodes include notifications and parallel branches; not every terminal is the sub-workflow return contract. Caller wait settings and worker result code determine how outputs are consumed.
+Terminal nodes in the saved graph: `Record Health Incident`, `Send Health Alert`, `Diagnose Unhandled Incidents`, `Run Auto-Resolve`, `Run Fight-Week Card Check`, `Run Grade Picks`, `Run OpenRouter Balance`, `Save Execution Usage`, `Send Quota Alert`. Terminal nodes include notifications and parallel branches; not every terminal is the sub-workflow return contract. Caller wait settings and worker result code determine how outputs are consumed.
 
 ## Node reference
 
@@ -109,6 +112,13 @@ Terminal nodes in the saved graph: `Record Health Incident`, `Send Health Alert`
 | 18 | Run Grade Picks | executeWorkflow | PulwhLsIZhfvCGxl | onError=continueRegularOutput |
 | 19 | Credit Check Due | code | [JavaScript](../../source/svc-health-sweep/19-credit-check-due.js) |  |
 | 20 | Run OpenRouter Balance | executeWorkflow | f2CKNtQUpZ5Rm80Z | onError=continueRegularOutput |
+| 21 | Read Execution Usage | dataTable | get ufc_monitor_state | alwaysOutputData=True, executeOnce=True |
+| 22 | Prepare Usage Query | code | [JavaScript](../../source/svc-health-sweep/22-prepare-usage-query.js) |  |
+| 23 | List Recent Executions | httpRequest | https://N8N_INSTANCE.example/mcp-server/http |  |
+| 24 | Count Executions | code | [JavaScript](../../source/svc-health-sweep/24-count-executions.js) |  |
+| 25 | Save Execution Usage | dataTable | upsert ufc_monitor_state |  |
+| 26 | Quota Alert? | if |  |  |
+| 27 | Send Quota Alert | telegram | Telegram sendMessage |  |
 
 ## Exact graph edges
 
@@ -132,9 +142,16 @@ Main output indexes are zero-based. If outputs 0/1 mean true/false for an If nod
 | Every Hour | main | 0 | Run Auto-Resolve | 0 |
 | Every Hour | main | 0 | Card Check and Grading Due | 0 |
 | Every Hour | main | 0 | Credit Check Due | 0 |
+| Every Hour | main | 0 | Read Execution Usage | 0 |
 | Card Check and Grading Due | main | 0 | Run Fight-Week Card Check | 0 |
 | Card Check and Grading Due | main | 0 | Run Grade Picks | 0 |
 | Credit Check Due | main | 0 | Run OpenRouter Balance | 0 |
+| Read Execution Usage | main | 0 | Prepare Usage Query | 0 |
+| Prepare Usage Query | main | 0 | List Recent Executions | 0 |
+| List Recent Executions | main | 0 | Count Executions | 0 |
+| Count Executions | main | 0 | Save Execution Usage | 0 |
+| Count Executions | main | 0 | Quota Alert? | 0 |
+| Quota Alert? | main | 0 | Send Quota Alert | 0 |
 
 ## Code and configuration
 
@@ -142,5 +159,7 @@ Main output indexes are zero-based. If outputs 0/1 mean true/false for an If nod
 - `Split Incident Updates`: [source](../../source/svc-health-sweep/09-split-incident-updates.js)
 - `Card Check and Grading Due`: [source](../../source/svc-health-sweep/16-card-check-and-grading-due.js)
 - `Credit Check Due`: [source](../../source/svc-health-sweep/19-credit-check-due.js)
+- `Prepare Usage Query`: [source](../../source/svc-health-sweep/22-prepare-usage-query.js)
+- `Count Executions`: [source](../../source/svc-health-sweep/24-count-executions.js)
 
 Full parameter expressions, sheet ranges, table filters, prompt/schema definitions and credential names are in the sanitized JSON snapshot. Credential IDs and values, webhook IDs, execution data and pinned data are excluded. Rebind credentials and environment-specific resources before importing. [Restore procedure](../operations.md#restore-or-clone).

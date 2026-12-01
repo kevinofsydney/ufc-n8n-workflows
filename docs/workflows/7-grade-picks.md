@@ -12,7 +12,7 @@ Grade saved predictions against completed ESPN fight results and persist the his
 - Draft version: `0411e7fa-974e-4054-9404-a68f81fea714`
 - Snapshot: 2026-11-05. Published graph matched draft when read.
 - Nodes: 23
-- Timezone: `inherits instance timezone; not present in MCP snapshot`
+- Timezone: `Australia/Sydney`
 
 ## How it works
 

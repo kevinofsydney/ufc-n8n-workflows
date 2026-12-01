@@ -133,6 +133,9 @@ ID: `j1D3nXVJHbVZvnUh`.
 | remaining_usd | number |
 | balance_source | string |
 | status | string |
+| used_count | number |
+| limit_count | number |
+| checkpoint | string |
 
 ## ufc_pick_grades
 

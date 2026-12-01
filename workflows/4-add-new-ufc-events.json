@@ -5,7 +5,8 @@
     "executionOrder": "v1",
     "binaryMode": "separate",
     "availableInMCP": true,
-    "errorWorkflow": "SrL8ScYMIBiJ9Gki"
+    "errorWorkflow": "SrL8ScYMIBiJ9Gki",
+    "timezone": "Australia/Sydney"
   },
   "tags": [],
   "connections": {

@@ -56,4 +56,16 @@ Separate first-class n8n Agent artifacts are not included in the workflow export
 
 Use `/issues` to inspect open and recently resolved records, `/issue TEXT` to record a manual issue, and `/fixed ID explanation` to record a resolution. Owner issues are protected from quiet-error auto-closure. Include the actual fix/version in the note when available. Recurrent conditions can reopen an incident.
 
+## Execution quota
+
+The cloud Starter plan allows 2,500 production executions a month. Only top-level runs count: sub-workflow and manual runs are free. Each hourly sweep asks the n8n MCP server (`search_workflow_executions`, with the same Bearer credential as `svc.read_execution`) for runs started since its last check. It adds the new ones to a `ufc_monitor_state` row keyed `n8n_executions:YYYY-MM` (UTC month, when the quota resets): `used_count`, `limit_count`, `checkpoint` (newest counted execution ID) and `status` (the highest alert sent).
+
+- It skips `integrated` (sub-workflow) and `manual` runs and counts every other mode. Error-workflow runs may not count towards n8n's quota, so the figure can run slightly high.
+- Keeping a running total means the count survives n8n pruning old executions.
+- If more than 200 runs arrived since the last check (the sweep missed many hours), the older ones are estimated from the mix of the newest 200.
+- One Telegram alert per level each month: on pace to pass 2,500 (from the 7th only, since early-month pace is noisy), then 70% (1,750) and 90% (2,250) used.
+- The count started on 1 December 2026, from executions since midnight UTC. Compare it with the usage figure on the n8n Cloud dashboard now and then.
+
+## Credit monitoring
+
 Credit monitoring is separate: workflow 9 checks at 09:00/21:00 Australia/Sydney, stores the available OpenRouter balance source and uses a default USD 5 threshold. Successful alert delivery updates last_alerted_at. An unavailable account-credit endpoint can fall back to key information; do not interpret that as the entire account balance.

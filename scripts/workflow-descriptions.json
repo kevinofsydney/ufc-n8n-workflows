@@ -208,7 +208,7 @@
     "Error Triggers concern production execution failures, not every manual test or handled per-item error. The retry re-invokes the worker with empty input, not the original arbitrary request. Alert suppression currently treats any recently alerted sibling incident as a suppression candidate; do not assume it compares signatures across workflows."
   ],
   "oC1PuXuYb1pdeO0J": [
-    "Detect silent pipeline problems and maintain health incidents every hour, and start the other periodic jobs.",
+    "Detect silent pipeline problems and maintain health incidents every hour, count executions against the cloud quota, and start the other periodic jobs.",
     [
       "Every hour at :05 (Sydney), read events, videos, Fight Card state, pipeline runs and incidents.",
       "Check capture/analysis run gaps over 38 hours, running ledger entries older than two hours, and whether exactly one event is active.",
@@ -217,9 +217,10 @@
       "Check active-event videos PROCESSING over three hours and CARD_CHANGED re-analysis waiting over 13 hours.",
       "Upsert health incidents, send new/reopened or daily reminder alerts and resolve health conditions that clear. Resolve suitable error incidents when later success/idle evidence exists; retrying incidents use the configured 45-minute no-further-failure rule.",
       "Dispatch diagnose_incident without waiting to investigate eligible incidents.",
-      "On scheduled runs only, start svc.auto_resolve_incidents every hour, 10. Fight-Week Card Check and 7. Grade Picks on even Sydney hours, and 9. OpenRouter Balance at 09:00 and 21:00 Sydney, each without waiting and with continue-on-error."
+      "On scheduled runs only, start svc.auto_resolve_incidents every hour, 10. Fight-Week Card Check and 7. Grade Picks on even Sydney hours, and 9. OpenRouter Balance at 09:00 and 21:00 Sydney, each without waiting and with continue-on-error.",
+      "On scheduled runs only, count top-level n8n executions started since the last sweep through the n8n MCP server, add them to this month's n8n_executions:YYYY-MM row in ufc_monitor_state, and alert on Telegram once when on pace to pass 2,500 (from the 7th) and at 70% and 90% used."
     ],
-    "Thresholds intentionally differ from worker retry thresholds. The sweep reads the application's ledger rather than independently proving every n8n execution completed. Its retry-resolution rule infers success from no further failure, so read the recorded evidence. The scheduled jobs run as sub-workflows because the cloud Starter plan counts only top-level executions; one hourly sweep replaces five separate timers. Each started job keeps its own error workflow. Runs through Run Sweep do not start them."
+    "Thresholds intentionally differ from worker retry thresholds. The sweep reads the application's ledger rather than independently proving every n8n execution completed. Its retry-resolution rule infers success from no further failure, so read the recorded evidence. The scheduled jobs run as sub-workflows because the cloud Starter plan counts only top-level executions; one hourly sweep replaces five separate timers. Each started job keeps its own error workflow. Runs through Run Sweep do not start them. The execution count skips sub-workflow and manual runs and counts every other mode, so it can run slightly high; it estimates the older runs when more than 200 arrived since the last check."
   ],
   "gfR9qKH6xCTJXzcg": [
     "Close quiet error incidents, and card incidents only once a later card check succeeded.",
