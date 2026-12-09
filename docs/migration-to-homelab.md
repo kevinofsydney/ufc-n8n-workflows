@@ -140,6 +140,22 @@ The trade-offs: health alerts can arrive up to an hour after a problem starts in
 
 The homelab import uses this repository's snapshots, so it gets the same structure. That is harmless there, and keeps the two instances alike.
 
+## Homelab cadence (9 December)
+
+The homelab has no execution quota, so the owner chose to run the slowed-down jobs more often. `build-homelab-import.py` applies these on top of the cloud snapshots; the schedules page still describes the cloud.
+
+| Job | Cloud (from 1 December) | Homelab |
+| --- | --- | --- |
+| Health sweep | Hourly | Every 15 minutes |
+| Card check | Every 2 h, only in the 72 h before an event | Hourly at any time; every 15 minutes in the 72 h before an event |
+| Grading | Every 2 h | Every 15 minutes. Scheduled runs stay silent until every bout is final on ESPN (within 24 h of the start), so a card can't be graded early |
+| Diagnosis | 210 minutes after an alert | 30 minutes after an alert (DeepSeek V4.1 Flash) |
+| Capture | 06:00 and 18:00, Monday to Saturday | Every 2 hours at :00 |
+| Analysis | 06:30, 12:30, 18:30 on set days | Every 2 hours at :30 |
+| Consensus digest | Daily 18:00 check, sent 1–30 h before the event | Checked every 2 hours at :50. Sent once per event, then again ("Updated pre-event digest") only when a bout's favoured fighter changes |
+
+Extra cost: none for the sweep, card checks and grading. Capture and analysis cost the same per video, because each video is fetched and analysed once. Diagnosis and consensus explanations add fractions of a cent.
+
 ## Follow-on: Fight Analyser expert picks
 
 Planned after the move; nothing is built yet.
