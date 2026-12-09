@@ -21,6 +21,8 @@ ROUTER = 'MabSJBF0Vt6sMICp'
 EXTRACT = 'y20ZZYzBVS6y8kC0'
 CONSENSUS = 'VkgPostfkMxFPWj6'
 HEALTH_SWEEP = 'oC1PuXuYb1pdeO0J'
+ANALYSE = 'BvLnPFMwQ2vhPkgv'
+CARD_CHECK = 'ID44VEOFRj2lKTuv'
 
 LOCAL_MCP = 'http://localhost:5678/mcp-server/http'
 CLOUD_MCP = re.compile(r'https://[A-Za-z0-9.-]+\.app\.n8n\.cloud/mcp-server/http')
@@ -134,6 +136,93 @@ def fix_capture_exclusions(w):
             "  'live',\n", "  'live',\n  'livestream',\n", 1)
 
 
+def swap(text, old, new):
+    """Replace exactly one occurrence, or stop: upstream code changed and the patch needs review."""
+    if new in text and old not in text:
+        return text
+    if text.count(old) != 1:
+        sys.exit('Homelab patch no longer matches upstream code: ' + old[:60])
+    return text.replace(old, new)
+
+
+def node(w, name):
+    return next(n for n in w['nodes'] if n['name'] == name)
+
+
+# Homelab cadence (owner decisions, 9 December 2026). Executions are free here, so the jobs the cloud
+# quota had slowed down run more often. None of these add model calls except the diagnosis wait.
+def faster_health_sweep(w):
+    """Sweep every 15 min; card check and grading every sweep; credits twice a day; diagnosis after 30 min."""
+    text = json.dumps(w, ensure_ascii=False).replace('Every Hour', 'Every 15 Minutes')
+    w.clear(); w.update(json.loads(text))
+    node(w, 'Every 15 Minutes')['parameters']['rule'] = {'interval': [{'field': 'minutes', 'minutesInterval': 15}]}
+    node(w, 'Card Check and Grading Due')['parameters']['jsCode'] = (
+        '// Homelab: every sweep (15 min). The card check decides its own pace (every sweep in the 72 hours\n'
+        '// before the event, hourly otherwise). Grading stays silent until every bout is final on ESPN.\n'
+        '// An empty item makes 7. Grade Picks behave as a scheduled run, not a /grade request.\n'
+        'return [{ json: {} }];')
+    credit = node(w, 'Credit Check Due')['parameters']
+    credit['jsCode'] = swap(credit['jsCode'], 'const hour = $now.setZone(\'Australia/Sydney\').hour;',
+                            "const hour = $now.setZone('Australia/Sydney').hour;\n"
+                            "if ($now.minute >= 15) return []; // the sweep runs every 15 minutes; check once")
+    diag = node(w, 'Diagnose Unhandled Incidents')['parameters']['workflowInputs']['value']
+    if diag.get('older_than_minutes') in (210, 30):
+        diag['older_than_minutes'] = 30
+    else:
+        sys.exit('Diagnosis wait changed upstream; review faster_health_sweep.')
+
+
+def card_check_any_time(w):
+    """Check the card hourly at any time, and every sweep in the 72 hours before the event."""
+    p = node(w, 'Fight Week Only')['parameters']
+    p['jsCode'] = swap(p['jsCode'],
+        'if(!Number.isFinite(start)||start<=now||start-now>72*3600e3)return [];',
+        'if(!Number.isFinite(start)||start<=now)return [];\n'
+        '// Homelab: card changes can come any time. Outside the 72 hours before the event, check once an hour\n'
+        '// (the sweep runs every 15 minutes); inside them, every sweep.\n'
+        'if(start-now>72*3600e3&&new Date().getUTCMinutes()>=15)return [];')
+
+
+def every_two_hours(w, minute):
+    trig = next(n for n in w['nodes'] if n['type'] == 'n8n-nodes-base.scheduleTrigger')
+    trig['parameters']['rule'] = {'interval': [{'field': 'hours', 'hoursInterval': 2, 'triggerAtMinute': minute}]}
+
+
+DIGEST_RETURN = """return [
+  {
+    json: {
+      chat_id: chatId,"""
+
+
+def consensus_resend_on_flip(w):
+    """Check every 2 hours; send the digest once per event, then again only when a bout's leader changes."""
+    every_two_hours(w, 50)
+    p = node(w, 'Build Weighted Consensus')['parameters']
+    code = p['jsCode']
+    code = swap(code, DIGEST_RETURN, """// Homelab: the digest is checked every 2 hours. Send it once per event, then again only when the
+// favoured fighter changes in any bout. The last sent state is kept in this workflow's static data.
+let digestUpdate = false;
+if (isDigest) {
+  const signature = fights.map((f) => `${f.winner}>${f.loser}`).sort().join('|');
+  const store = $getWorkflowStaticData('global');
+  store.digests = store.digests || {};
+  const last = store.digests[eventKey];
+  if (last && last.signature === signature) return [];
+  digestUpdate = Boolean(last);
+  store.digests[eventKey] = { signature, sent_at: new Date().toISOString() };
+}
+
+return [
+  {
+    json: {
+      digest_update: digestUpdate,
+      chat_id: chatId,""")
+    p['jsCode'] = code
+    fmt = node(w, 'Format Consensus')['parameters']
+    fmt['jsCode'] = swap(fmt['jsCode'], "? '<b>Pre-event digest — weighted consensus</b>'",
+                         "? (base.digest_update ? '<b>Updated pre-event digest — a consensus pick changed</b>' : '<b>Pre-event digest — weighted consensus</b>')")
+
+
 def drop_quota_branch(w):
     """The homelab has no execution quota, so the count would alert against a limit that does not apply."""
     w['nodes'] = [n for n in w['nodes'] if n['name'] not in QUOTA_NODES]
@@ -184,10 +273,17 @@ def build():
         if w['id'] == EXTRACT:
             replace_supadata(w)
             fix_capture_exclusions(w)
+            every_two_hours(w, 0)
+        if w['id'] == ANALYSE:
+            every_two_hours(w, 30)
+        if w['id'] == CARD_CHECK:
+            card_check_any_time(w)
         if w['id'] == CONSENSUS:
             fix_consensus_retry(w)
+            consensus_resend_on_flip(w)
         if w['id'] == HEALTH_SWEEP:
             drop_quota_branch(w)
+            faster_health_sweep(w)
         w = rebind(w, cfg, missing)
         out = {
             'id': w['id'], 'name': w['name'], 'description': w.get('description'),
