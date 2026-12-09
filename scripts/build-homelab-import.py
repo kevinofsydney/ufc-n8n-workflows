@@ -1,0 +1,183 @@
+"""Build import-ready homelab workflows from the private cloud exports.
+
+Reads   .private/workflows/<id>.json   full cloud exports (never the sanitized snapshots)
+        .private/homelab.json          site values: relay webhook path, new credential and data-table IDs
+Writes  .private/homelab-import/<id>.json, one workflow per file, for
+        `n8n import:workflow --separate --input=<dir>`
+
+Workflow IDs are kept, so Execute Workflow targets and errorWorkflow stay valid.
+Every workflow is written unpublished. See docs/migration-to-homelab.md.
+
+Usage: python scripts/build-homelab-import.py [--strict]
+  --strict  fail when a credential or data table has no homelab ID yet (use for the real import)
+"""
+import json, pathlib, re, sys, uuid
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+PRIVATE = ROOT / '.private'
+OUT = PRIVATE / 'homelab-import'
+
+ROUTER = 'MabSJBF0Vt6sMICp'
+EXTRACT = 'y20ZZYzBVS6y8kC0'
+CONSENSUS = 'VkgPostfkMxFPWj6'
+HEALTH_SWEEP = 'oC1PuXuYb1pdeO0J'
+
+LOCAL_MCP = 'http://localhost:5678/mcp-server/http'
+CLOUD_MCP = re.compile(r'https://[A-Za-z0-9.-]+\.app\.n8n\.cloud/mcp-server/http')
+QUOTA_NODES = {'Read Execution Usage', 'Prepare Usage Query', 'List Recent Executions',
+               'Count Executions', 'Save Execution Usage', 'Quota Alert?', 'Send Quota Alert'}
+# Signs that a file is a sanitized snapshot rather than a real export.
+SANITIZED = re.compile(r'YOUR_[A-Z_]+|N8N_INSTANCE\.example|OWNER_EMAIL_REDACTED|"name": "\w+ credential"')
+# Existing nodes with several credentials of one type: the role each one plays.
+HEADER_AUTH_ROLE_BY_NAME = {'TLC | Exa': 'exa'}
+
+
+def credential_key(cred_type, ref):
+    if cred_type == 'httpHeaderAuth':
+        return 'httpHeaderAuth:' + HEADER_AUTH_ROLE_BY_NAME.get(ref.get('name'), ref.get('name'))
+    return cred_type
+
+
+def replace_router_trigger(w, cfg):
+    """Telegram Trigger -> relay Webhook + unwrap step that keeps the old node name."""
+    trigger = next(n for n in w['nodes'] if n['type'] == 'n8n-nodes-base.telegramTrigger')
+    x, y = trigger['position']
+    webhook = {
+        'id': str(uuid.uuid5(uuid.NAMESPACE_URL, 'ufc-relay-webhook')),
+        'name': 'Relay Webhook',
+        'type': 'n8n-nodes-base.webhook',
+        'typeVersion': 2.1,
+        'position': [x - 224, y],
+        'webhookId': str(uuid.uuid5(uuid.NAMESPACE_URL, 'ufc-relay-webhook-id')),
+        'parameters': {
+            'httpMethod': 'POST',
+            'path': cfg.get('relayWebhookPath') or 'RELAY_WEBHOOK_PATH',
+            'authentication': 'headerAuth',
+            'responseMode': 'onReceived',
+            'options': {},
+        },
+        'credentials': {'httpHeaderAuth': {'role': 'relay'}},
+    }
+    # Same name as the old trigger, so connections and any $('Telegram Message') keep working.
+    unwrap = {
+        'id': trigger['id'],
+        'name': trigger['name'],
+        'type': 'n8n-nodes-base.code',
+        'typeVersion': 2,
+        'position': [x, y],
+        'parameters': {
+            'mode': 'runOnceForAllItems',
+            'language': 'javaScript',
+            'jsCode': '// The relay posts the raw Telegram update; downstream nodes read message and callback_query.\n'
+                      'return $input.all().map((item) => ({ json: item.json.body ?? {} }));\n',
+        },
+    }
+    w['nodes'] = [n for n in w['nodes'] if n is not trigger] + [webhook, unwrap]
+    w['connections'][webhook['name']] = {'main': [[{'node': unwrap['name'], 'type': 'main', 'index': 0}]]}
+
+
+def replace_supadata(w):
+    """Community Supadata node -> HTTP Request to the same API, same name and error handling."""
+    node = next(n for n in w['nodes'] if n['type'] == 'n8n-nodes-supadata.supadata')
+    p = node['parameters']
+    node.update({
+        'type': 'n8n-nodes-base.httpRequest',
+        'typeVersion': 4.3,
+        'parameters': {
+            'method': 'GET',
+            'url': 'https://api.supadata.ai/v1/transcript',
+            'authentication': 'genericCredentialType',
+            'genericAuthType': 'httpHeaderAuth',
+            'sendQuery': True,
+            'queryParameters': {'parameters': [
+                {'name': 'url', 'value': p['videoUrl']},
+                {'name': 'lang', 'value': p.get('lang', 'en')},
+                {'name': 'text', 'value': str(p.get('text', True)).lower()},
+                {'name': 'mode', 'value': p.get('mode', 'native')},
+            ]},
+            'options': {'timeout': 120000},
+        },
+        'credentials': {'httpHeaderAuth': {'role': 'supadata'}},
+    })
+
+
+def fix_consensus_retry(w):
+    """Live puts the retry settings inside parameters, where n8n ignores them."""
+    node = next(n for n in w['nodes'] if n['name'] == 'Send Consensus')
+    for key in ('retryOnFail', 'maxTries', 'waitBetweenTries'):
+        if key in node['parameters']:
+            node[key] = node['parameters'].pop(key)
+
+
+def drop_quota_branch(w):
+    """The homelab has no execution quota, so the count would alert against a limit that does not apply."""
+    w['nodes'] = [n for n in w['nodes'] if n['name'] not in QUOTA_NODES]
+    for src in list(w['connections']):
+        if src in QUOTA_NODES:
+            del w['connections'][src]
+            continue
+        for kind, outputs in w['connections'][src].items():
+            w['connections'][src][kind] = [[e for e in out or [] if e['node'] not in QUOTA_NODES] for out in outputs]
+
+
+def rebind(w, cfg, missing):
+    creds = cfg.get('credentials', {})
+    tables = cfg.get('dataTables', {})
+    for node in w['nodes']:
+        for cred_type, ref in node.get('credentials', {}).items():
+            key = 'httpHeaderAuth:' + ref['role'] if 'role' in ref else credential_key(cred_type, ref)
+            target = creds.get(key)
+            if target:
+                node['credentials'][cred_type] = {'id': target['id'], 'name': target['name']}
+            else:
+                missing.add('credential ' + key)
+                node['credentials'][cred_type] = {k: v for k, v in ref.items() if k != 'role'}
+    text = json.dumps(w, ensure_ascii=False)
+    text = CLOUD_MCP.sub(LOCAL_MCP, text)
+    for old in set(re.findall(r'"dataTableId": \{[^}]*"value": "([A-Za-z0-9]{16})"', text)):
+        if old in tables:
+            text = text.replace(old, tables[old])
+        else:
+            missing.add('data table ' + old)
+    return json.loads(text)
+
+
+def build():
+    strict = '--strict' in sys.argv
+    cfg_path = PRIVATE / 'homelab.json'
+    cfg = json.loads(cfg_path.read_text(encoding='utf-8')) if cfg_path.exists() else {}
+    exports = sorted((PRIVATE / 'workflows').glob('*.json'))
+    sanitized = [p.stem for p in exports if SANITIZED.search(p.read_text(encoding='utf-8'))]
+    if sanitized:
+        sys.exit('Sanitized snapshots in .private/workflows, re-export them from the cloud first: ' + ', '.join(sanitized))
+    OUT.mkdir(exist_ok=True)
+    missing = set()
+    for path in exports:
+        w = json.loads(path.read_text(encoding='utf-8'))['workflow']
+        if w['id'] == ROUTER:
+            replace_router_trigger(w, cfg)
+        if w['id'] == EXTRACT:
+            replace_supadata(w)
+        if w['id'] == CONSENSUS:
+            fix_consensus_retry(w)
+        if w['id'] == HEALTH_SWEEP:
+            drop_quota_branch(w)
+        w = rebind(w, cfg, missing)
+        out = {
+            'id': w['id'], 'name': w['name'], 'description': w.get('description'),
+            'nodes': w['nodes'], 'connections': w['connections'], 'settings': w.get('settings', {}),
+            'pinData': {}, 'staticData': None, 'tags': [], 'active': False,
+            'versionId': str(uuid.uuid4()),
+        }
+        (OUT / f"{w['id']}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8')
+    if not cfg.get('relayWebhookPath'):
+        missing.add('relayWebhookPath')
+    print(f'Wrote {len(exports)} workflows to {OUT}')
+    for item in sorted(missing):
+        print('  not yet mapped:', item)
+    if strict and missing:
+        sys.exit('Strict mode: map every item above in .private/homelab.json before importing.')
+
+
+if __name__ == '__main__':
+    build()
