@@ -98,9 +98,12 @@ def replace_supadata(w):
                 {'name': 'text', 'value': str(p.get('text', True)).lower()},
                 {'name': 'mode', 'value': p.get('mode', 'native')},
             ]},
-            'options': {'timeout': 120000},
+            # One request at a time, like the community node: sent together, Supadata
+            # answered 429 for 8 of 9 videos on the first homelab capture (9 December).
+            'options': {'timeout': 120000, 'batching': {'batch': {'batchSize': 1, 'batchInterval': 1500}}},
         },
         'credentials': {'httpHeaderAuth': {'role': 'supadata'}},
+        'retryOnFail': True, 'maxTries': 3, 'waitBetweenTries': 5000,
     })
 
 
