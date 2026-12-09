@@ -43,7 +43,7 @@ Waiting on the owner:
 
 ## Workflow changes needed for self-hosting
 
-`scripts/build-homelab-import.py` applies items 1, 2, 3 and 7 to the private cloud exports in `.private/workflows/` and writes import-ready files to `.private/homelab-import/`. It keeps workflow IDs, so item 4 and every Execute Workflow target need no rewrite when the files are imported with `n8n import:workflow --separate`. It also rebinds credentials and data-table IDs from `.private/homelab.json`, and moves the `Send Consensus` retry settings out of `parameters`, where the live workflow has them and n8n ignores them. It refuses sanitized snapshots: on 9 December six files in `.private/workflows/` were sanitized copies and must be re-exported. The cloud workflows stay as they are.
+`scripts/build-homelab-import.py` applies items 1, 2, 3 and 7 to the private cloud exports in `.private/workflows/` and writes import-ready files to `.private/homelab-import/`. It keeps workflow IDs, so item 4 and every Execute Workflow target need no rewrite when the files are imported with `n8n import:workflow --separate`. It also rebinds credentials and data-table IDs from `.private/homelab.json`, and moves the `Send Consensus` retry settings out of `parameters`, where the live workflow has them and n8n ignores them. It refuses sanitized snapshots. `scripts/export-cloud.py` refreshes `.private/` from the cloud API (site values and keys stay in `.private/`), and `scripts/load-homelab-tables.py` creates and loads the homelab data tables over its MCP endpoint. Data-table row IDs change in the copy; `svc.resolve_incident` therefore needs the new incident IDs or the incident key. The cloud workflows stay as they are.
 
 1. **`5. Telegram Command Router`:** replace the Telegram Trigger with a Webhook node:
    - POST, path set to `RELAY_WEBHOOK_PATH` from the VM's `.env`
@@ -80,13 +80,13 @@ Waiting on the owner:
 | # | Step | Who | State |
 | --- | --- | --- | --- |
 | 1 | Pin n8n 3.6.0 to match the cloud (homelab repo) | Agent | Done |
-| 2 | Re-export all 29 workflows and the 10 data tables from the cloud, with a cloud API key, into `.private/` | Agent, owner provides the key | Waiting on the key |
-| 3 | Production bot token in the relay secret on the VM; fill `.env` | Owner, agent | Open |
-| 4 | Start n8n with `deploy-n8n.sh` (approval) | Agent | Open |
-| 5 | Owner account, two-step login, encryption key saved, API key and MCP on | Owner | Open |
+| 2 | Re-export all 29 workflows and the 10 data tables from the cloud with `scripts/export-cloud.py` | Agent | Done 9 Dec (29 workflows; 5,229 rows, counts re-checked) |
+| 3 | Production bot token in the relay secret on the VM | Owner | Done 9 Dec (Telegram `getMe` ok) |
+| 4 | Start n8n (approval) | Agent | Done 9 Dec: 3.6.0 healthy, tailnet only. Relay not started |
+| 5 | Owner account, two-step login, encryption key saved, MCP on | Owner | Done 9 Dec |
 | 6 | Recreate credentials in the editor | Owner | Open |
-| 7 | Create the data tables and load rows; record IDs in `.private/homelab.json` | Agent | Open |
-| 8 | `build-homelab-import.py --strict`, import, validate | Agent | Open |
+| 7 | Create the data tables and load rows with `scripts/load-homelab-tables.py` | Agent | Done 9 Dec: all 10, counts match the cloud |
+| 8 | `build-homelab-import.py`, then `n8n import:workflow --separate` on the VM | Agent | Imported 9 Dec, unpublished, IDs kept, every node type present on 3.6.0. Re-run with `--strict` once credentials exist |
 | 9 | Transfer the UFC folder, template and event spreadsheets to the new Google account; sign the Google credentials in as that account | Owner | Open |
 | 10 | Test in [operations](operations.md#restore-or-clone) order, then publish in dependency order | Agent, owner | Open |
 | 11 | Backup export, backup and restore test; Uptime Kuma and heartbeat | Owner, agent | Open |
