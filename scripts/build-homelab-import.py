@@ -112,6 +112,25 @@ def fix_consensus_retry(w):
             node[key] = node['parameters'].pop(key)
 
 
+EXCLUDED_OLD = """  const hasExcludedTerm = excludedTerms.some((term) =>
+    lowerTitle.includes(term)
+  );"""
+EXCLUDED_NEW = """  // Whole words only: 'live' as a substring dropped every title naming Oliveira (found 9 December).
+  const wordTitle = ufcText(title);
+  const hasExcludedTerm = excludedTerms.some((term) => ufcHas(wordTitle, ufcText(term)));"""
+
+
+def fix_capture_exclusions(w):
+    """Match the capture filter's excluded terms as whole words, not substrings."""
+    node = next(n for n in w['nodes'] if n['name'] == 'Normalise and Filter Videos')
+    code = node['parameters']['jsCode']
+    if EXCLUDED_NEW not in code:
+        if code.count(EXCLUDED_OLD) != 1:
+            sys.exit('Capture filter changed upstream; review fix_capture_exclusions.')
+        node['parameters']['jsCode'] = code.replace(EXCLUDED_OLD, EXCLUDED_NEW).replace(
+            "  'live',\n", "  'live',\n  'livestream',\n", 1)
+
+
 def drop_quota_branch(w):
     """The homelab has no execution quota, so the count would alert against a limit that does not apply."""
     w['nodes'] = [n for n in w['nodes'] if n['name'] not in QUOTA_NODES]
@@ -161,6 +180,7 @@ def build():
             replace_router_trigger(w, cfg)
         if w['id'] == EXTRACT:
             replace_supadata(w)
+            fix_capture_exclusions(w)
         if w['id'] == CONSENSUS:
             fix_consensus_retry(w)
         if w['id'] == HEALTH_SWEEP:
