@@ -72,7 +72,7 @@ Waiting on the owner:
 | Import | Agent | Import unpublished. Rewrite workflow IDs, data-table IDs, credential IDs, `errorWorkflow`, Execute Workflow targets and IDs inside Code nodes (see [dependencies](dependencies.md)). Apply the changes listed above. Validate every workflow. |
 | Agent | Agent | Recreate the first-class Agent "UFC Incident Diagnostician" if the homelab version supports Agents. Otherwise keep diagnosis in the workflow AI Agent node. |
 | Test | Agent and owner | Use the test bot. Run the order in [operations](operations.md#restore-or-clone): spreadsheet and card services, capture and analysis, views and grading, then diagnostics. |
-| Go live in parallel | Agent | Publish on the homelab in dependency order with the second bot, separate Drive folder and own API accounts (see [Parallel run](#parallel-run)). Watch the first full cycle. |
+| Go live | Agent | Publish on the homelab in dependency order with the production bot (see [Cutover checklist](#cutover-checklist)). Watch the first full cycle. |
 | Rollback | Agent | While both run, rollback just means unpublishing the homelab workflows. After decommissioning, and until the plan ends: stop the relay and republish the cloud router and schedules. The cloud Telegram Trigger re-registers its webhook when published. |
 
 ## Cutover checklist
