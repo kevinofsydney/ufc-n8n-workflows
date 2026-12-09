@@ -16,7 +16,7 @@ Handover for any agent continuing this work. Last updated 9 December 2026.
 - The cloud instance runs **n8n 3.6.0 on the beta track** (upgraded by the owner on 9 December, from 2.50.5).
 - **Decision (owner, 24 November):** move to a dedicated homelab VM rather than upgrade the plan.
 - **Decision (owner, 9 December):** straight cutover. The homelab uses the production bot, the existing Supadata, OpenRouter and Google accounts, and the latest cloud data. The cloud account stays untouched as a fallback until the plan ends on 20 January. This replaces the [parallel run](#parallel-run-superseded).
-- **Blocker for go-live:** the Google account is out of storage, so new event spreadsheets cannot be created. Free space, or move the spreadsheets to another account, before publishing on the homelab.
+- **Blocker for go-live:** the Google account is out of storage, so new event spreadsheets cannot be created. **Decision (owner, 9 December):** move the spreadsheets to the owner's other Google account by transferring ownership of the UFC folder, the template and every event spreadsheet. A transfer keeps file IDs, so the template and folder IDs in `svc.ensure_event_spreadsheet` and the `spreadsheet_id` values in `ufc_events` stay valid. The homelab's Google credentials sign in as the new account, and new event spreadsheets count against its storage.
 
 ## Target
 
@@ -87,7 +87,7 @@ Waiting on the owner:
 | 6 | Recreate credentials in the editor | Owner | Open |
 | 7 | Create the data tables and load rows; record IDs in `.private/homelab.json` | Agent | Open |
 | 8 | `build-homelab-import.py --strict`, import, validate | Agent | Open |
-| 9 | Resolve the Google storage limit | Owner | Open |
+| 9 | Transfer the UFC folder, template and event spreadsheets to the new Google account; sign the Google credentials in as that account | Owner | Open |
 | 10 | Test in [operations](operations.md#restore-or-clone) order, then publish in dependency order | Agent, owner | Open |
 | 11 | Backup export, backup and restore test; Uptime Kuma and heartbeat | Owner, agent | Open |
 
