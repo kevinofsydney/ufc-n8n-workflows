@@ -1,6 +1,8 @@
 # Migration from n8n Cloud to the homelab
 
-Handover for any agent continuing this work. Last updated 24 November 2026. Since the first version, the VM has joined the tailnet with `tailscale serve` running, and the owner's Telegram ID is in `.env`.
+Handover for any agent continuing this work. Last updated 9 December 2026.
+
+**Current state (9 December):** the owner chose a **straight cutover** instead of the parallel run. On 7 December the owner unpublished every cloud workflow, because the Google account behind the event spreadsheets reached its storage limit. Nothing has run in the cloud since. On the homelab, n8n is not started yet; the stack is pinned to 2.50.8, the same 2.x line as the cloud (2.50.5). The workflow changes below are scripted in `scripts/build-homelab-import.py`. Next steps are in [Cutover checklist](#cutover-checklist).
 
 ## Why and when
 
@@ -12,7 +14,9 @@ Handover for any agent continuing this work. Last updated 24 November 2026. Sinc
   - `1. Set Active UFC Event` did not run on Sunday 23 November, so UFC Riyadh (5 December) has no spreadsheet and no captured videos.
   - After the reset, the next scheduled runs should catch up. Check this on 1 December.
 - The cloud instance runs **n8n 2.49.5 on the beta track**.
-- **Decision (owner, 24 November):** move to a dedicated homelab VM rather than upgrade the plan. Run both instances **in parallel** and decommission the cloud one as late as possible: when its quota runs out, or before the plan ends on 20 January, whichever comes first. See [Parallel run](#parallel-run).
+- **Decision (owner, 24 November):** move to a dedicated homelab VM rather than upgrade the plan.
+- **Decision (owner, 9 December):** straight cutover. The homelab uses the production bot, the existing Supadata, OpenRouter and Google accounts, and the latest cloud data. The cloud account stays untouched as a fallback until the plan ends on 20 January. This replaces the [parallel run](#parallel-run-superseded).
+- **Blocker for go-live:** the Google account is out of storage, so new event spreadsheets cannot be created. Free space, or move the spreadsheets to another account, before publishing on the homelab.
 
 ## Target
 
@@ -22,7 +26,7 @@ The infrastructure plan, security design and runbook are in the homelab reposito
 - **Firewall:** the Proxmox firewall allows public egress only, with DNS to the router, NFS to the NAS, and SSH in from the operator device.
 - **Access:** no public ingress. The editor, API and MCP are tailnet-only, through `tailscale serve`.
 - **Telegram:** a long-polling relay container forwards owner updates to a local Webhook node, authenticated with a header secret.
-- **Image:** n8n stable 2.48.8. Before importing production workflows, move to the first stable 2.49.x or later, so nothing authored on the 2.49 beta is missing node versions.
+- **Image:** n8n 2.50.8, the newest 2.x release (pinned 9 December). Stable is on v3; the cloud's v3 migration report found no affected workflows, so v3 can follow as its own upgrade.
 
 ### State on 24 November
 
@@ -39,7 +43,7 @@ Waiting on the owner:
 
 ## Workflow changes needed for self-hosting
 
-Make these in this repository and on the homelab instance only. The cloud workflows stay as they are; the cloud keeps running in parallel until it is decommissioned.
+`scripts/build-homelab-import.py` applies items 1, 2, 3 and 7 to the private cloud exports in `.private/workflows/` and writes import-ready files to `.private/homelab-import/`. It keeps workflow IDs, so item 4 and every Execute Workflow target need no rewrite when the files are imported with `n8n import:workflow --separate`. It also rebinds credentials and data-table IDs from `.private/homelab.json`, and moves the `Send Consensus` retry settings out of `parameters`, where the live workflow has them and n8n ignores them. It refuses sanitized snapshots: on 9 December six files in `.private/workflows/` were sanitized copies and must be re-exported. The cloud workflows stay as they are.
 
 1. **`5. Telegram Command Router`:** replace the Telegram Trigger with a Webhook node:
    - POST, path set to `RELAY_WEBHOOK_PATH` from the VM's `.env`
@@ -50,9 +54,9 @@ Make these in this repository and on the homelab instance only. The cloud workfl
 2. **`2. Extract Picker Video Transcripts`:** replace the one `n8n-nodes-supadata` node with an HTTP Request node (header-auth credential) calling the same Supadata endpoint. Community packages stay disabled on the homelab.
 3. **Workflows that call the instance itself:**
    - `svc.read_execution` and `svc.diagnose_incident` use the n8n public API (Bearer credential) and the instance MCP server URL. Point them at `http://localhost:5678` and create a new API key on the homelab.
-   - Execution links built in `2. Extract…` and `3. Analyse…` should use the homelab editor address. Store it in one place, such as a Set node or a data-table setting, not scattered string literals.
+   - Execution links: no workflow builds them from a hard-coded cloud address (checked 9 December). n8n fills them from `N8N_EDITOR_BASE_URL`, which the Compose file sets to the tailnet address.
 4. **Error workflow:** after import, set `settings.errorWorkflow` on every caller to the new ID of `svc.alert_failure`.
-5. **Heartbeat:** add a final HTTP request to `svc.health_sweep` that pings an external heartbeat URL. Store the URL as a credential.
+5. **Heartbeat:** add a final HTTP request to `svc.health_sweep` that pings an external heartbeat URL. Not scripted yet: the owner first picks the heartbeat service.
 6. **Timezone:** done on 1 December. Every timed workflow sets Australia/Sydney itself, and the cloud default was confirmed as Sydney from run times. Set `N8N_TIMEZONE=Australia/Sydney` on the homelab anyway, for anything new.
 7. **Execution quota count:** `svc.health_sweep` counts executions against the cloud Starter limit (see [monitoring](monitoring.md#execution-quota)). The homelab has no limit: disconnect the `Read Execution Usage` branch there, or it alerts against a quota that does not apply.
 
@@ -71,7 +75,25 @@ Make these in this repository and on the homelab instance only. The cloud workfl
 | Go live in parallel | Agent | Publish on the homelab in dependency order with the second bot, separate Drive folder and own API accounts (see [Parallel run](#parallel-run)). Watch the first full cycle. |
 | Rollback | Agent | While both run, rollback just means unpublishing the homelab workflows. After decommissioning, and until the plan ends: stop the relay and republish the cloud router and schedules. The cloud Telegram Trigger re-registers its webhook when published. |
 
-## Parallel run
+## Cutover checklist
+
+| # | Step | Who | State |
+| --- | --- | --- | --- |
+| 1 | Pin n8n 2.50.8 (homelab repo) | Agent | PR open |
+| 2 | Re-export all 29 workflows and the 10 data tables from the cloud, with a cloud API key, into `.private/` | Agent, owner provides the key | Waiting on the key |
+| 3 | Production bot token in the relay secret on the VM; fill `.env` | Owner, agent | Open |
+| 4 | Start n8n with `deploy-n8n.sh` (approval) | Agent | Open |
+| 5 | Owner account, two-step login, encryption key saved, API key and MCP on | Owner | Open |
+| 6 | Recreate credentials in the editor | Owner | Open |
+| 7 | Create the data tables and load rows; record IDs in `.private/homelab.json` | Agent | Open |
+| 8 | `build-homelab-import.py --strict`, import, validate | Agent | Open |
+| 9 | Resolve the Google storage limit | Owner | Open |
+| 10 | Test in [operations](operations.md#restore-or-clone) order, then publish in dependency order | Agent, owner | Open |
+| 11 | Backup export, backup and restore test; Uptime Kuma and heartbeat | Owner, agent | Open |
+
+## Parallel run (superseded)
+
+Superseded on 9 December by the straight cutover. Kept for the cost figures.
 
 The owner chose a parallel run over a cutover. The two instances must not share anything that both write to:
 
