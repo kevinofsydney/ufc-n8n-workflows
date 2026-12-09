@@ -2,7 +2,7 @@
 
 Handover for any agent continuing this work. Last updated 9 December 2026.
 
-**Current state (9 December):** the owner chose a **straight cutover** instead of the parallel run. On 7 December the owner unpublished every cloud workflow, because the Google account behind the event spreadsheets reached its storage limit. Nothing has run in the cloud since. On the homelab, n8n is not started yet; the stack is pinned to 2.50.8, the same 2.x line as the cloud (2.50.5). The workflow changes below are scripted in `scripts/build-homelab-import.py`. Next steps are in [Cutover checklist](#cutover-checklist).
+**Current state (9 December):** the owner chose a **straight cutover** instead of the parallel run. On 7 December the owner unpublished every cloud workflow, because the Google account behind the event spreadsheets reached its storage limit. Nothing has run in the cloud since. The owner also upgraded the cloud to n8n 3.6.0 (beta track). On the homelab, n8n is not started yet; the stack is pinned to the same 3.6.0. The workflow changes below are scripted in `scripts/build-homelab-import.py`. Next steps are in [Cutover checklist](#cutover-checklist).
 
 ## Why and when
 
@@ -13,7 +13,7 @@ Handover for any agent continuing this work. Last updated 9 December 2026.
   - UFC Doha (21 November) was not graded.
   - `1. Set Active UFC Event` did not run on Sunday 23 November, so UFC Riyadh (5 December) has no spreadsheet and no captured videos.
   - After the reset, the next scheduled runs should catch up. Check this on 1 December.
-- The cloud instance runs **n8n 2.49.5 on the beta track**.
+- The cloud instance runs **n8n 3.6.0 on the beta track** (upgraded by the owner on 9 December, from 2.50.5).
 - **Decision (owner, 24 November):** move to a dedicated homelab VM rather than upgrade the plan.
 - **Decision (owner, 9 December):** straight cutover. The homelab uses the production bot, the existing Supadata, OpenRouter and Google accounts, and the latest cloud data. The cloud account stays untouched as a fallback until the plan ends on 20 January. This replaces the [parallel run](#parallel-run-superseded).
 - **Blocker for go-live:** the Google account is out of storage, so new event spreadsheets cannot be created. Free space, or move the spreadsheets to another account, before publishing on the homelab.
@@ -26,7 +26,7 @@ The infrastructure plan, security design and runbook are in the homelab reposito
 - **Firewall:** the Proxmox firewall allows public egress only, with DNS to the router, NFS to the NAS, and SSH in from the operator device.
 - **Access:** no public ingress. The editor, API and MCP are tailnet-only, through `tailscale serve`.
 - **Telegram:** a long-polling relay container forwards owner updates to a local Webhook node, authenticated with a header secret.
-- **Image:** n8n 2.50.8, the newest 2.x release (pinned 9 December). Stable is on v3; the cloud's v3 migration report found no affected workflows, so v3 can follow as its own upgrade.
+- **Image:** n8n 3.6.0, matching the cloud (pinned 9 December). Before the upgrade, the cloud's v3 migration report found no affected workflows. The Code node timeout stays at the v2 value of 300 seconds.
 
 ### State on 24 November
 
@@ -79,7 +79,7 @@ Waiting on the owner:
 
 | # | Step | Who | State |
 | --- | --- | --- | --- |
-| 1 | Pin n8n 2.50.8 (homelab repo) | Agent | PR open |
+| 1 | Pin n8n 3.6.0 to match the cloud (homelab repo) | Agent | Done |
 | 2 | Re-export all 29 workflows and the 10 data tables from the cloud, with a cloud API key, into `.private/` | Agent, owner provides the key | Waiting on the key |
 | 3 | Production bot token in the relay secret on the VM; fill `.env` | Owner, agent | Open |
 | 4 | Start n8n with `deploy-n8n.sh` (approval) | Agent | Open |
