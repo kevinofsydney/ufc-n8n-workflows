@@ -2,7 +2,7 @@
 
 Handover for any agent continuing this work. Last updated 9 December 2026.
 
-**Current state (9 December):** the owner chose a **straight cutover** instead of the parallel run. On 7 December the owner unpublished every cloud workflow, because the Google account behind the event spreadsheets reached its storage limit. Nothing has run in the cloud since. The owner also upgraded the cloud to n8n 3.6.0 (beta track). On the homelab, n8n is not started yet; the stack is pinned to the same 3.6.0. The workflow changes below are scripted in `scripts/build-homelab-import.py`. Next steps are in [Cutover checklist](#cutover-checklist).
+**Current state (9 December, evening): the homelab is live.** Earlier that day: the owner chose a **straight cutover** instead of the parallel run. On 7 December the owner unpublished every cloud workflow, because the Google account behind the event spreadsheets reached its storage limit. Nothing has run in the cloud since. The owner also upgraded the cloud to n8n 3.6.0 (beta track). On the homelab, n8n is not started yet; the stack is pinned to the same 3.6.0. The workflow changes below are scripted in `scripts/build-homelab-import.py`. Next steps are in [Cutover checklist](#cutover-checklist).
 
 ## Why and when
 
@@ -84,11 +84,11 @@ Waiting on the owner:
 | 3 | Production bot token in the relay secret on the VM | Owner | Done 9 Dec (Telegram `getMe` ok) |
 | 4 | Start n8n (approval) | Agent | Done 9 Dec: 3.6.0 healthy, tailnet only. Relay not started |
 | 5 | Owner account, two-step login, encryption key saved, MCP on | Owner | Done 9 Dec |
-| 6 | Recreate credentials in the editor | Owner | Open |
+| 6 | Recreate credentials in the editor | Owner | Done 9 Dec (9 credentials) |
 | 7 | Create the data tables and load rows with `scripts/load-homelab-tables.py` | Agent | Done 9 Dec: all 10, counts match the cloud |
 | 8 | `build-homelab-import.py`, then `n8n import:workflow --separate` on the VM | Agent | Imported 9 Dec, unpublished, IDs kept, every node type present on 3.6.0. Re-run with `--strict` once credentials exist |
-| 9 | Transfer the UFC folder, template and event spreadsheets to the new Google account; sign the Google credentials in as that account | Owner | Open |
-| 10 | Test in [operations](operations.md#restore-or-clone) order, then publish in dependency order | Agent, owner | Open |
+| 9 | Transfer the UFC folder, template and event spreadsheets to the new Google account; sign the Google credentials in as that account | Owner | Done 9 Dec; a read-only check read every template tab |
+| 10 | Publish in dependency order, start the relay, test | Agent, owner | Live 9 Dec: all 29 published, relay polling with the production bot, `/status` answered. Remaining tests: `/capture`, analysis, consensus, grading, diagnostics |
 | 11 | Backup export, backup and restore test; Uptime Kuma and heartbeat | Owner, agent | Open |
 
 ## Parallel run (superseded)
