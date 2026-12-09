@@ -88,7 +88,7 @@ Waiting on the owner:
 | 7 | Create the data tables and load rows with `scripts/load-homelab-tables.py` | Agent | Done 9 Dec: all 10, counts match the cloud |
 | 8 | `build-homelab-import.py`, then `n8n import:workflow --separate` on the VM | Agent | Imported 9 Dec, unpublished, IDs kept, every node type present on 3.6.0. Re-run with `--strict` once credentials exist |
 | 9 | Transfer the UFC folder, template and event spreadsheets to the new Google account; sign the Google credentials in as that account | Owner | Done 9 Dec; a read-only check read every template tab |
-| 10 | Publish in dependency order, start the relay, test | Agent, owner | Live 9 Dec: all 29 published, relay polling with the production bot, `/status` answered. Remaining tests: `/capture`, analysis, consensus, grading, diagnostics |
+| 10 | Publish in dependency order, start the relay, test | Agent, owner | Done 9 Dec. All 29 published; relay polling with the production bot. Tested on the homelab: capture and analysis (10 UFC 335 videos), every Telegram command (`/menu`, `/status`, `/videos`, `/video`, `/consensus` and `plain`, `/leaderboard`, `/credits`, `/issues`, `/issue`, `/fixed`, `/grade`, duplicate `/addvideo` and `/retry` refused), the failure alert, diagnosis through the local MCP endpoint, the health sweep and its jobs, Add New Events and Set Active Event. Three homelab bugs fixed (PRs #13, #15, #16) |
 | 11 | Backup export, backup and restore test; Uptime Kuma and heartbeat | Owner, agent | Open |
 
 ## Parallel run (superseded)
