@@ -74,6 +74,9 @@ def replace_router_trigger(w, cfg):
     }
     w['nodes'] = [n for n in w['nodes'] if n is not trigger] + [webhook, unwrap]
     w['connections'][webhook['name']] = {'main': [[{'node': unwrap['name'], 'type': 'main', 'index': 0}]]}
+    # /status went silent when the active event had no fight-card row yet (found 9 December):
+    # the lookup returned nothing, so the status message never ran. The message code copes with no rows.
+    next(n for n in w['nodes'] if n['name'] == 'Get UFC Fight Card Status')['alwaysOutputData'] = True
 
 
 def replace_supadata(w):
