@@ -158,14 +158,14 @@ Extra cost: none for the sweep, card checks and grading. Capture and analysis co
 
 ## Follow-on: Fight Analyser expert picks
 
-Planned after the move; nothing is built yet.
+Built on 10 December 2026, at the owner's request: the Fight Analyser's Bout page shows which fighter each picker takes and a summary of what they said ("What the cappers are saying").
 
-1. A new workflow, `svc.export_expert_picks`, writes structured picks to a private GitHub repository: pick, bout, fighters, confidence, channel, video link and grade. It contains no reasoning or transcript text.
-2. The Fight Analyser daily refresh reads that file and matches each pick to a bout by fighter names and date.
-3. Fight Analyser then:
-   - shows the picks
-   - rates each channel on earlier cards only
-   - tests a "model + experts" layer in log-odds space, in the style of Silver's Deluxe forecast
-4. The layer ships only if it beats the model out of sample by more than chance. History starts in July 2026: 19 graded cards and 1,792 graded picks.
+1. A homelab-only workflow, `UFC | svc.export_expert_picks` (ID `ExpPicksExport01`), runs every 30 minutes. It exports the active event plus events from the last 4 days. Its sources and builder are in [`homelab/export-expert-picks/`](../homelab/export-expert-picks/).
+   - For each event it reads Picks, Fight Analysis, Props and Fight Card from the event spreadsheet, plus pick grades and fight results.
+   - Per channel and bout the latest extraction wins and VOID rows are left out, as in the consensus. Bouts are keyed by fighter names, so a pick made before a card change stays with its bout.
+   - It writes `events/<date>_<event_key>.json` to the **private** repository `ufc-expert-picks`, whose README describes the format. It commits only when the content hash changes.
+   - On demand: `{"event_key": "…"}` or `{"all": true}`. Add `{"dry_run": true}` to build without GitHub.
+2. The Fight Analyser reads those files at page load through the GitHub API, using a read-only token, and caches them for 10 minutes. The section is owner only, and the summaries never enter its public database release.
+3. Still planned there: rate each channel on earlier cards only, and test a "model + experts" layer out of sample (history from July 2026: 19 graded cards and 1,792 graded picks).
 
-This works the same from cloud or the homelab, because it needs only outbound access to GitHub.
+It needs only outbound access to GitHub. The GitHub credential is a fine-grained token with read and write access to that one repository's contents.
