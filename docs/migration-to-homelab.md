@@ -171,6 +171,10 @@ When a scheduled message is sent, it leaves out the Shorts count. A retry still 
 
 `/capture` and `/addvideo` runs always reply in full, as before. The pipeline ledger (`ufc_pipeline_runs`) records every run, quiet or not, so `/status` and the health sweep see the same as before. A new If node, `Send This Summary?`, sits before `Send Telegram Summary`. Analysis needed no change: it sends a message only for a video it has analysed. Tests: `node --test homelab/capture-quiet/quiet.test.mjs`.
 
+## Card check retries (11 December)
+
+On 10 December one `svc.detect_card_changes` run (out of about 100 that day) failed because the homelab could not look up ESPN's address (DNS error `EAI_AGAIN`). The next run, 15 minutes later, worked. The three web fetches in that workflow (UFC card, UFC card without region, ESPN round data) now retry up to 3 times, 5 seconds apart, so a brief DNS or network blip no longer fails the run or sends a failure alert. `retry_card_fetches` in `scripts/build-homelab-import.py` applies the same settings.
+
 ## Follow-on: Fight Analyser expert picks
 
 Built on 10 December 2026, at the owner's request: the Fight Analyser's Bout page shows which fighter each picker takes and a summary of what they said ("What the cappers are saying").

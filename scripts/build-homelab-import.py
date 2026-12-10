@@ -23,6 +23,7 @@ CONSENSUS = 'VkgPostfkMxFPWj6'
 HEALTH_SWEEP = 'oC1PuXuYb1pdeO0J'
 ANALYSE = 'BvLnPFMwQ2vhPkgv'
 CARD_CHECK = 'ID44VEOFRj2lKTuv'
+DETECT = 'UDRrGRyeFPL9Lk3S'
 
 LOCAL_MCP = 'http://localhost:5678/mcp-server/http'
 CLOUD_MCP = re.compile(r'https://[A-Za-z0-9.-]+\.app\.n8n\.cloud/mcp-server/http')
@@ -183,6 +184,15 @@ def card_check_any_time(w):
         'if(start-now>72*3600e3&&new Date().getUTCMinutes()>=15)return [];')
 
 
+CARD_FETCHES = ('Fetch Official UFC Card', 'Fetch UFC Card Without Region', 'Fetch ESPN Round Data')
+
+
+def retry_card_fetches(w):
+    """Retry the card check's web fetches: one homelab DNS miss failed a run (10 December)."""
+    for name in CARD_FETCHES:
+        node(w, name).update({'retryOnFail': True, 'maxTries': 3, 'waitBetweenTries': 5000})
+
+
 def every_two_hours(w, minute):
     trig = next(n for n in w['nodes'] if n['type'] == 'n8n-nodes-base.scheduleTrigger')
     trig['parameters']['rule'] = {'interval': [{'field': 'hours', 'hoursInterval': 2, 'triggerAtMinute': minute}]}
@@ -327,6 +337,8 @@ def build():
             every_two_hours(w, 30)
         if w['id'] == CARD_CHECK:
             card_check_any_time(w)
+        if w['id'] == DETECT:
+            retry_card_fetches(w)
         if w['id'] == CONSENSUS:
             fix_consensus_retry(w)
             consensus_resend_on_flip(w)
