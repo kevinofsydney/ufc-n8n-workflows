@@ -158,19 +158,18 @@ Extra cost: none for the sweep, card checks and grading. Capture and analysis co
 
 ## Quiet capture notifications (10 December)
 
-With capture every 2 hours, the owner was getting up to 12 capture messages a day, most saying nothing changed. **Decision (owner, 10 December):** a scheduled capture run messages only when something changes, and one daily roll-up carries the rest. `quiet_capture_notifications` in `build-homelab-import.py` applies it, using [`homelab/capture-quiet/quiet.js`](../homelab/capture-quiet/quiet.js). It was published live on 10 December.
+With capture every 2 hours, the owner was getting up to 12 capture messages a day, most saying nothing changed. **Decision (owner, 10 December):** a scheduled capture run messages only when something changes. The owner also chose not to have a daily roll-up, because Shorts counts don't matter to them. `quiet_capture_notifications` in `build-homelab-import.py` applies this, using [`homelab/capture-quiet/quiet.js`](../homelab/capture-quiet/quiet.js). It is live on the homelab.
 
 | Scheduled run | Message |
 | --- | --- |
-| A video captured, or given up after 3 attempts | Yes, with sound |
-| A YouTube channel failed | Yes, with sound |
+| A video captured, or given up after 3 attempts | Yes |
+| A YouTube channel failed | Yes |
 | A video newly unverified (no usable duration, such as a live stream or premiere) | Yes, once per video. The IDs already reported are kept for 7 days in the workflow's static data, key `unverified_seen` |
 | Nothing new, Shorts excluded, or a retry still in progress | No |
-| The 18:00 run | The daily roll-up, sent silently unless the run itself has news |
 
-The roll-up covers the active event over the last 24 hours: videos captured (and the event total), given up, and waiting to retry, with titles. It also gives the short clips skipped in this week's uploads and the channel check from the latest scan. It is built from `ufc_videos` plus the run's own results.
+When a scheduled message is sent, it leaves out the Shorts count. A retry still shows in the next message that is sent for another reason, and its final outcome (captured or given up) always gets one.
 
-`/capture` and `/addvideo` runs always reply in full, as before. The pipeline ledger (`ufc_pipeline_runs`) records every run, quiet or not, so `/status` and the health sweep see the same as before. A new If node, `Send This Summary?`, sits before `Send Telegram Summary`, and that node sends with `disable_notification` when `silent` is set. Analysis needed no change: it sends a message only for a video it has analysed. Tests: `node --test homelab/capture-quiet/quiet.test.mjs`.
+`/capture` and `/addvideo` runs always reply in full, as before. The pipeline ledger (`ufc_pipeline_runs`) records every run, quiet or not, so `/status` and the health sweep see the same as before. A new If node, `Send This Summary?`, sits before `Send Telegram Summary`. Analysis needed no change: it sends a message only for a video it has analysed. Tests: `node --test homelab/capture-quiet/quiet.test.mjs`.
 
 ## Follow-on: Fight Analyser expert picks
 
