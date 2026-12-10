@@ -79,6 +79,8 @@ def build():
     cred = creds.get('githubApi')
     sheets_cred = {'googleSheetsOAuth2Api': creds['googleSheetsOAuth2Api']}
     read_opts = {'alwaysOutputData': True, 'executeOnce': True, 'onError': 'continueRegularOutput'}
+    # Google Sheets allows about 60 reads a minute; a full backfill reads 4 per event.
+    sheet_opts = {**read_opts, 'retryOnFail': True, 'maxTries': 5, 'waitBetweenTries': 5000}
     get_params, get_extra = github('GET', cred)
     put_body = ("={{ JSON.stringify(Object.assign({ message: 'Update ' + $json.event_key + ' (' + $json.picker_entries + ' picker entries)', "
                 "content: $json.content_b64, branch: 'main' }, $json.sha ? { sha: $json.sha } : {})) }}")
@@ -89,23 +91,27 @@ def build():
         node('Get Events', 'dataTable', 1.1, [220, 100], table(EVENTS, 'ufc_events'), executeOnce=True),
         node('Choose Events', 'code', 2, [440, 100], {'jsCode': code('choose-events.js')}),
         node('Loop Over Events', 'splitInBatches', 3, [660, 100], {'options': {}}),
-        node('Read Picks', 'googleSheets', 4.7, [880, 200], sheet('Picks'), credentials=sheets_cred, **read_opts),
-        node('Read Fight Analysis', 'googleSheets', 4.7, [1100, 200], sheet('Fight Analysis'), credentials=sheets_cred, **read_opts),
-        node('Read Props', 'googleSheets', 4.7, [1320, 200], sheet('Props'), credentials=sheets_cred, **read_opts),
-        node('Read Fight Card', 'googleSheets', 4.7, [1540, 200], sheet('Fight Card'), credentials=sheets_cred, **read_opts),
+        node('Read Picks', 'googleSheets', 4.7, [880, 200], sheet('Picks'), credentials=sheets_cred, **sheet_opts),
+        node('Read Fight Analysis', 'googleSheets', 4.7, [1100, 200], sheet('Fight Analysis'), credentials=sheets_cred, **sheet_opts),
+        node('Read Props', 'googleSheets', 4.7, [1320, 200], sheet('Props'), credentials=sheets_cred, **sheet_opts),
+        node('Read Fight Card', 'googleSheets', 4.7, [1540, 200], sheet('Fight Card'), credentials=sheets_cred, **sheet_opts),
         node('Get Pick Grades', 'dataTable', 1.1, [1760, 200], table(PICK_GRADES, 'ufc_pick_grades', [
             {'keyName': 'event_key', 'condition': 'eq', 'keyValue': EVENT_KEY}]), **read_opts),
         node('Get Fight Results', 'dataTable', 1.1, [1980, 200], table(FIGHT_RESULTS, 'ufc_fight_results', [
             {'keyName': 'event_key', 'condition': 'eq', 'keyValue': EVENT_KEY}]), **read_opts),
         node('Build Event File', 'code', 2, [2200, 200], {'jsCode': code('build-event-file.js')}),
-        flag('Dry Run?', '={{ $json.dry_run }}', [2420, 200]),
+        flag('Dry Run Or Skipped?', '={{ $json.dry_run || $json.skip === true }}', [2420, 200]),
         node('Get File From GitHub', 'httpRequest', 4.4, [2640, 300], get_params, **get_extra),
         node('Compare With GitHub', 'code', 2, [2860, 300], {'jsCode': code('compare-with-github.js')}),
         flag('Changed?', '={{ $json.changed }}', [3080, 300]),
         node('Commit File', 'httpRequest', 4.4, [3300, 300], put_params, **put_extra),
         node('Export Summary', 'code', 2, [880, -100], {'jsCode': (
-            "// One line per run for the execution list: events checked and files committed.\n"
+            "// One line per run for the execution list. A skipped event fails the run, so the error workflow\n"
+            "// records an incident; its existing file on GitHub is left as it was.\n"
             "const items = $input.all().map((i) => i.json);\n"
+            "const skipped = items.filter((i) => i.skip);\n"
+            "if (skipped.length > 0) throw new Error('Expert picks export skipped ' + "
+            "skipped.map((i) => i.event_key + ' (' + i.skip_reason + ')').join('; '));\n"
             "return [{ json: { events: items.length, committed: items.filter((i) => i.commit?.sha || i.content?.sha).length } }];")}),
     ]
     c = lambda *targets: {'main': [[{'node': t, 'type': 'main', 'index': 0} for t in out] for out in targets]}
@@ -121,8 +127,8 @@ def build():
         'Read Fight Card': c(['Get Pick Grades']),
         'Get Pick Grades': c(['Get Fight Results']),
         'Get Fight Results': c(['Build Event File']),
-        'Build Event File': c(['Dry Run?']),
-        'Dry Run?': c(['Loop Over Events'], ['Get File From GitHub']),
+        'Build Event File': c(['Dry Run Or Skipped?']),
+        'Dry Run Or Skipped?': c(['Loop Over Events'], ['Get File From GitHub']),
         'Get File From GitHub': c(['Compare With GitHub']),
         'Compare With GitHub': c(['Changed?']),
         'Changed?': c(['Commit File'], ['Loop Over Events']),

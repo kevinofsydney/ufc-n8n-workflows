@@ -168,4 +168,8 @@ Built on 10 December 2026, at the owner's request: the Fight Analyser's Bout pag
 2. The Fight Analyser reads those files at page load through the GitHub API, using a read-only token, and caches them for 10 minutes. The section is owner only, and the summaries never enter its public database release.
 3. Still planned there: rate each channel on earlier cards only, and test a "model + experts" layer out of sample (history from July 2026: 19 graded cards and 1,792 graded picks).
 
+If a read fails (for example Google's limit of about 60 sheet reads a minute during a full backfill), that event is skipped and its file on GitHub is left as it was. The run then fails, so a scheduled run records an incident. Sheet reads retry up to 5 times. A missing tab is not an error: older spreadsheets have no Fight Analysis tab.
+
+Live since 10 December 2026, using credential `Github expert picks`. The first full export wrote 21 events. Two have no picks: UFC Oklahoma (its sheet predates the analysis) and Fight Night Allen vs Duncan (an empty spreadsheet).
+
 It needs only outbound access to GitHub. The GitHub credential is a fine-grained token with read and write access to that one repository's contents.
