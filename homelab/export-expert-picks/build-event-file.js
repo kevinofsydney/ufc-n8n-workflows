@@ -15,6 +15,21 @@ const rows = (name) => {
   }
 };
 
+// A failed read (rate limit, outage) must not overwrite a good file with an empty one: skip the
+// event and keep what GitHub has. A missing tab is fine: older spreadsheets lack Fight Analysis.
+const readErrors = ['Read Picks', 'Read Fight Analysis', 'Read Props', 'Read Fight Card', 'Get Pick Grades', 'Get Fight Results']
+  .flatMap((name) => {
+    try {
+      return $(name).all().map((item) => item.json?.error).filter(Boolean).map((error) => `${name}: ${String(error.message || error).slice(0, 120)}`);
+    } catch {
+      return [];
+    }
+  })
+  .filter((message) => !/not found/i.test(message));
+if (readErrors.length > 0) {
+  return [{ json: { event_key: event.event_key, skip: true, skip_reason: readErrors.join('; '), dry_run: event.dry_run === true } }];
+}
+
 const live = (row) => !String(row.review_status || '').startsWith('VOID');
 const ofEvent = (row) => !row.event_key || row.event_key === event.event_key;
 const isTrue = (value) => String(value).toLowerCase() !== 'false';
