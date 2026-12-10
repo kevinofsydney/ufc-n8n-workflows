@@ -156,6 +156,22 @@ The homelab has no execution quota, so the owner chose to run the slowed-down jo
 
 Extra cost: none for the sweep, card checks and grading. Capture and analysis cost the same per video, because each video is fetched and analysed once. Diagnosis and consensus explanations add fractions of a cent.
 
+## Quiet capture notifications (10 December)
+
+With capture every 2 hours, the owner was getting up to 12 capture messages a day, most saying nothing changed. **Decision (owner, 10 December):** a scheduled capture run messages only when something changes, and one daily roll-up carries the rest. `quiet_capture_notifications` in `build-homelab-import.py` applies it, using [`homelab/capture-quiet/quiet.js`](../homelab/capture-quiet/quiet.js). It was published live on 10 December.
+
+| Scheduled run | Message |
+| --- | --- |
+| A video captured, or given up after 3 attempts | Yes, with sound |
+| A YouTube channel failed | Yes, with sound |
+| A video newly unverified (no usable duration, such as a live stream or premiere) | Yes, once per video. The IDs already reported are kept for 7 days in the workflow's static data, key `unverified_seen` |
+| Nothing new, Shorts excluded, or a retry still in progress | No |
+| The 18:00 run | The daily roll-up, sent silently unless the run itself has news |
+
+The roll-up covers the active event over the last 24 hours: videos captured (and the event total), given up, and waiting to retry, with titles. It also gives the short clips skipped in this week's uploads and the channel check from the latest scan. It is built from `ufc_videos` plus the run's own results.
+
+`/capture` and `/addvideo` runs always reply in full, as before. The pipeline ledger (`ufc_pipeline_runs`) records every run, quiet or not, so `/status` and the health sweep see the same as before. A new If node, `Send This Summary?`, sits before `Send Telegram Summary`, and that node sends with `disable_notification` when `silent` is set. Analysis needed no change: it sends a message only for a video it has analysed. Tests: `node --test homelab/capture-quiet/quiet.test.mjs`.
+
 ## Follow-on: Fight Analyser expert picks
 
 Built on 10 December 2026, at the owner's request: the Fight Analyser's Bout page shows which fighter each picker takes and a summary of what they said ("What the cappers are saying").

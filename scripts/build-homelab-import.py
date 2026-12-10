@@ -138,7 +138,7 @@ def fix_capture_exclusions(w):
 
 def swap(text, old, new):
     """Replace exactly one occurrence, or stop: upstream code changed and the patch needs review."""
-    if new in text and old not in text:
+    if new in text and (old not in text or old in new):
         return text
     if text.count(old) != 1:
         sys.exit('Homelab patch no longer matches upstream code: ' + old[:60])
@@ -223,6 +223,59 @@ return [
                          "? (base.digest_update ? '<b>Updated pre-event digest — a consensus pick changed</b>' : '<b>Pre-event digest — weighted consensus</b>')")
 
 
+QUIET_JS = (ROOT / 'homelab' / 'capture-quiet' / 'quiet.js').read_text(encoding='utf-8')
+QUIET_GATE = 'Send This Summary?'
+SUMMARY_FINISH = """const plan=homelabQuietFinish(quiet,{results,captured:captured.length,gaveUp:gaveUp.length,failed:scan.failed_count,unverified,shortsExcluded,scan,eventName});
+if(plan.rollupOnly){lines.length=0;lines.push(...plan.rollupLines,'');}else if(plan.rollupLines.length)lines.push(...plan.rollupLines,'');
+"""
+IDLE_FINISH = """const plan=homelabQuietFinish(quiet,{results:[],captured:0,gaveUp:0,failed:scan.failed_count,unverified,shortsExcluded:source.shorts_excluded_count,scan,eventName:source.event_name});
+if(plan.rollupOnly){lines.length=0;lines.push(...plan.rollupLines);}else if(plan.rollupLines.length)lines.push('',...plan.rollupLines);
+"""
+
+
+def quiet_capture_notifications(w):
+    """Scheduled capture runs message only on change; the 18:00 run adds a silent daily roll-up."""
+    s = node(w, 'Build Telegram Summary')['parameters']
+    code = s['jsCode']
+    if QUIET_JS not in code:
+        code = QUIET_JS + '\n' + code
+    code = swap(code, 'if(shortsExcluded)lines.push(', 'if(shortsExcluded&&!quiet.scheduled)lines.push(')
+    code = swap(code, "if (spreadsheetUrl) {\n  lines.push(\n    `<a href=",
+                SUMMARY_FINISH + "if (spreadsheetUrl) {\n  lines.push(\n    `<a href=")
+    code = swap(code, "      telegram_message: lines.join('\\n'),\n      event_name: eventName,",
+                "      telegram_message: lines.join('\\n'),\n      notify: plan.notify,\n      silent: plan.silent,\n      event_name: eventName,")
+    s['jsCode'] = code
+    i = node(w, 'Build Capture Idle Summary')['parameters']
+    code = i['jsCode']
+    if QUIET_JS not in code:
+        code = QUIET_JS + '\n' + code
+    code = swap(code, 'if(source.shorts_excluded_count)lines.push(', 'if(source.shorts_excluded_count&&!quiet.scheduled)lines.push(')
+    code = swap(code, "if(source.spreadsheet_url)lines.push('','<a href=",
+                IDLE_FINISH + "if(source.spreadsheet_url)lines.push('','<a href=")
+    code = swap(code, "return [{json:{telegram_message:lines.join('\\n'),event_name:",
+                "return [{json:{telegram_message:lines.join('\\n'),notify:plan.notify,silent:plan.silent,event_name:")
+    i['jsCode'] = code
+    send = node(w, 'Send Telegram Summary')
+    send['parameters']['additionalFields']['disable_notification'] = '={{ $json.silent === true }}'
+    if not any(n['name'] == QUIET_GATE for n in w['nodes']):
+        x, y = send['position']
+        w['nodes'].append({
+            'id': str(uuid.uuid5(uuid.NAMESPACE_URL, 'ufc-capture-quiet-gate')),
+            'name': QUIET_GATE, 'type': 'n8n-nodes-base.if', 'typeVersion': 2.3, 'position': [x, y - 192],
+            'parameters': {'conditions': {
+                'options': {'caseSensitive': True, 'leftValue': '', 'typeValidation': 'strict', 'version': 3},
+                'conditions': [{'leftValue': '={{ $json.notify !== false }}', 'rightValue': True,
+                                'operator': {'type': 'boolean', 'operation': 'true', 'singleValue': True}}],
+                'combinator': 'and'}, 'options': {}},
+        })
+    for src in ('Build Telegram Summary', 'Build Capture Idle Summary'):
+        for out in w['connections'][src]['main']:
+            for edge in out:
+                if edge['node'] == send['name']:
+                    edge['node'] = QUIET_GATE
+    w['connections'][QUIET_GATE] = {'main': [[{'node': send['name'], 'type': 'main', 'index': 0}]]}
+
+
 def drop_quota_branch(w):
     """The homelab has no execution quota, so the count would alert against a limit that does not apply."""
     w['nodes'] = [n for n in w['nodes'] if n['name'] not in QUOTA_NODES]
@@ -274,6 +327,7 @@ def build():
             replace_supadata(w)
             fix_capture_exclusions(w)
             every_two_hours(w, 0)
+            quiet_capture_notifications(w)
         if w['id'] == ANALYSE:
             every_two_hours(w, 30)
         if w['id'] == CARD_CHECK:
