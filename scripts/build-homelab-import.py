@@ -225,16 +225,12 @@ return [
 
 QUIET_JS = (ROOT / 'homelab' / 'capture-quiet' / 'quiet.js').read_text(encoding='utf-8')
 QUIET_GATE = 'Send This Summary?'
-SUMMARY_FINISH = """const plan=homelabQuietFinish(quiet,{results,captured:captured.length,gaveUp:gaveUp.length,failed:scan.failed_count,unverified,shortsExcluded,scan,eventName});
-if(plan.rollupOnly){lines.length=0;lines.push(...plan.rollupLines,'');}else if(plan.rollupLines.length)lines.push(...plan.rollupLines,'');
-"""
-IDLE_FINISH = """const plan=homelabQuietFinish(quiet,{results:[],captured:0,gaveUp:0,failed:scan.failed_count,unverified,shortsExcluded:source.shorts_excluded_count,scan,eventName:source.event_name});
-if(plan.rollupOnly){lines.length=0;lines.push(...plan.rollupLines);}else if(plan.rollupLines.length)lines.push('',...plan.rollupLines);
-"""
+SUMMARY_FINISH = "const notify=homelabQuietNotify(quiet,{captured:captured.length,gaveUp:gaveUp.length,failed:scan.failed_count,unverified});\n"
+IDLE_FINISH = "const notify=homelabQuietNotify(quiet,{captured:0,gaveUp:0,failed:scan.failed_count,unverified});\n"
 
 
 def quiet_capture_notifications(w):
-    """Scheduled capture runs message only on change; the 18:00 run adds a silent daily roll-up."""
+    """Scheduled capture runs message only when something changed; /capture and /addvideo always reply."""
     s = node(w, 'Build Telegram Summary')['parameters']
     code = s['jsCode']
     if QUIET_JS not in code:
@@ -243,7 +239,7 @@ def quiet_capture_notifications(w):
     code = swap(code, "if (spreadsheetUrl) {\n  lines.push(\n    `<a href=",
                 SUMMARY_FINISH + "if (spreadsheetUrl) {\n  lines.push(\n    `<a href=")
     code = swap(code, "      telegram_message: lines.join('\\n'),\n      event_name: eventName,",
-                "      telegram_message: lines.join('\\n'),\n      notify: plan.notify,\n      silent: plan.silent,\n      event_name: eventName,")
+                "      telegram_message: lines.join('\\n'),\n      notify,\n      event_name: eventName,")
     s['jsCode'] = code
     i = node(w, 'Build Capture Idle Summary')['parameters']
     code = i['jsCode']
@@ -253,10 +249,9 @@ def quiet_capture_notifications(w):
     code = swap(code, "if(source.spreadsheet_url)lines.push('','<a href=",
                 IDLE_FINISH + "if(source.spreadsheet_url)lines.push('','<a href=")
     code = swap(code, "return [{json:{telegram_message:lines.join('\\n'),event_name:",
-                "return [{json:{telegram_message:lines.join('\\n'),notify:plan.notify,silent:plan.silent,event_name:")
+                "return [{json:{telegram_message:lines.join('\\n'),notify,event_name:")
     i['jsCode'] = code
     send = node(w, 'Send Telegram Summary')
-    send['parameters']['additionalFields']['disable_notification'] = '={{ $json.silent === true }}'
     if not any(n['name'] == QUIET_GATE for n in w['nodes']):
         x, y = send['position']
         w['nodes'].append({
