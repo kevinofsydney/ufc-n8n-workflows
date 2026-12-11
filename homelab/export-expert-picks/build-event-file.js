@@ -30,7 +30,8 @@ if (readErrors.length > 0) {
   return [{ json: { event_key: event.event_key, skip: true, skip_reason: readErrors.join('; '), dry_run: event.dry_run === true } }];
 }
 
-const live = (row) => !String(row.review_status || '').startsWith('VOID');
+// The UFC Predictions Tracker is not a capper (11 December 2026): its older capper-style rows are left out.
+const live = (row) => !String(row.review_status || '').startsWith('VOID') && !/ufc predictions tracker/i.test(String(row.channel_name || ''));
 const ofEvent = (row) => !row.event_key || row.event_key === event.event_key;
 const isTrue = (value) => String(value).toLowerCase() !== 'false';
 const text = (value) => {
