@@ -175,6 +175,30 @@ When a scheduled message is sent, it leaves out the Shorts count. A retry still 
 
 On 10 December one `svc.detect_card_changes` run (out of about 100 that day) failed because the homelab could not look up ESPN's address (DNS error `EAI_AGAIN`). The next run, 15 minutes later, worked. The three web fetches in that workflow (UFC card, UFC card without region, ESPN round data) now retry up to 3 times, 5 seconds apart, so a brief DNS or network blip no longer fails the run or sends a failure alert. `retry_card_fetches` in `scripts/build-homelab-import.py` applies the same settings.
 
+## Predictions Tracker read separately (11 December)
+
+The UFC Predictions Tracker channel makes no picks of its own: it reports what the other YouTube prediction channels pick. **Decision (owner, 11 December):** it is no longer counted as a capper. Instead a homelab-only workflow, `UFC | svc.analyse_predictions_tracker` (ID `TrackerAnalyse01`), reads its videos with their own prompt. Its sources, builder and tests are in [`homelab/predictions-tracker/`](../homelab/predictions-tracker/).
+
+For every bout the narrator covers, it records:
+
+| Column group | What it is |
+| --- | --- |
+| `channels_*` | The fighter most YouTube prediction channels pick, with count, total and share |
+| `best_*` | The fighter the best predictors pick |
+| `best_fav_*`, `best_dog_*` | The fighter the best favourite and best underdog predictors pick |
+| `best_mov` | How the best method-of-victory predictors see it (for example `Dyer DEC 5/6`), or a split |
+| `channels_mov` | The most common method prediction across all channels |
+
+The model only transcribes the numbers the narrator says. Code then works out which fighter each group favours: "the underdog Hill is picked by the best underdog predictors 3 of 8" becomes Dyer 5/8. Names are matched to the Fight Card. A tie is shown as a split.
+
+- **When:** every 2 hours at :45, after capture (:00) and analysis (:30). It reads the active event's newest tracker video that has not been read by this prompt. A failed read is retried up to 3 times; one stuck in PROCESSING is retried after an hour. On demand: `{"video_id": "…"}`.
+- **Output:** one row per bout in a new `Predictions Tracker` tab of the event spreadsheet, keyed by `tracker_row_id` (event and bout). A newer tracker video updates the same rows. It also sends one Telegram message per video, listing each bout's picks and the tracker's "best betting opportunities". It uses the same model and price ceiling as workflow 3; the UFC 335 read cost under 1 cent.
+- **Not a capper any more:** workflow 3 skips tracker videos. Consensus, grading (and so the scorecard), the leaderboard and the expert-picks export ignore the tracker's rows. Its older capper-style rows from 17 events stay in the sheets and data tables untouched. The patches are `skip_tracker_analysis`, `skip_tracker_grading`, `skip_tracker_leaderboard` and `consensus_tracker` in `build-homelab-import.py`.
+- **In the consensus:** a new node, `Read Predictions Tracker`, reads the tab, and each bout in the consensus message gets a line like `📊 Tracker: channels Dyer 88% · best Dyer 6/8 · fav Dyer 5/6 · dog Dyer 5/8 · MoV Dyer DEC 5/6`. Events without the tab are unaffected.
+- **State:** the workflow owns the tracker videos' `analysis_*` fields in `ufc_videos`; `analysis_prompt_version` starts with `tracker-`.
+
+Tests: `node --test homelab/predictions-tracker/*.test.mjs`. Live since 11 December 2026. The first read (UFC 335) found all 13 bouts.
+
 ## Follow-on: Fight Analyser expert picks
 
 Built on 10 December 2026, at the owner's request: the Fight Analyser's Bout page shows which fighter each picker takes and a summary of what they said ("What the cappers are saying").

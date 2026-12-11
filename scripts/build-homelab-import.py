@@ -23,6 +23,8 @@ CONSENSUS = 'VkgPostfkMxFPWj6'
 HEALTH_SWEEP = 'oC1PuXuYb1pdeO0J'
 ANALYSE = 'BvLnPFMwQ2vhPkgv'
 CARD_CHECK = 'ID44VEOFRj2lKTuv'
+GRADE = 'PulwhLsIZhfvCGxl'
+LEADERBOARD = 'YeYpgLGiYlzCTopn'
 DETECT = 'UDRrGRyeFPL9Lk3S'
 
 LOCAL_MCP = 'http://localhost:5678/mcp-server/http'
@@ -314,6 +316,104 @@ def rebind(w, cfg, missing):
     return json.loads(text)
 
 
+# The UFC Predictions Tracker is not a capper (owner decision, 11 December 2026). It reports what the
+# other YouTube channels pick, so svc.analyse_predictions_tracker (homelab/predictions-tracker/) reads it
+# with its own prompt. Workflow 3 skips its videos; consensus, grading and the leaderboard ignore the
+# capper-style rows it got before, which stay in the sheets untouched.
+IS_TRACKER = "/ufc predictions tracker/i.test(String({}.channel_name || ''))"
+TRACKER_TAB = 'Predictions Tracker'
+
+
+def _code(w, name, *pairs):
+    p = node(w, name)['parameters']
+    for old, new in pairs:
+        p['jsCode'] = swap(p['jsCode'], old, new)
+
+
+def skip_tracker_analysis(w):
+    """Workflow 3: leave tracker videos to svc.analyse_predictions_tracker."""
+    _code(w, 'Keep Videos Needing Analysis', (
+        "  if (!row.video_id || (target && row.video_id !== target) ||",
+        "  // The UFC Predictions Tracker is not a capper: svc.analyse_predictions_tracker reads its videos.\n"
+        "  if (row.analysis_profile === 'predictions_tracker' || " + IS_TRACKER.format('row') + ") return false;\n"
+        "  if (!row.video_id || (target && row.video_id !== target) ||"))
+
+
+def skip_tracker_grading(w):
+    """Workflow 7: grade no tracker picks or props, so the scorecard leaves it out."""
+    _code(w, 'Grade Picks', (
+        "  if (!row.pick_id || !row.picked_fighter || !row.channel_name) continue;",
+        "  if (!row.pick_id || !row.picked_fighter || !row.channel_name || " + IS_TRACKER.format('row') + ") continue;"))
+    _code(w, 'Grade Props', (
+        "  if (!row.prop_id || !row.channel_name || seen.has(row.prop_id)) continue;",
+        "  if (!row.prop_id || !row.channel_name || seen.has(row.prop_id) || " + IS_TRACKER.format('row') + ") continue;"))
+
+
+def skip_tracker_leaderboard(w):
+    """Workflow 8: leave the tracker's older grades out of the leaderboard."""
+    _code(w, 'Build Leaderboard', (
+        "const pickGrades = $('Get Pick Grades').all().map((item) => item.json).filter((row) => row.pick_id);",
+        "const pickGrades = $('Get Pick Grades').all().map((item) => item.json).filter((row) => row.pick_id && !" + IS_TRACKER.format('row') + ");"), (
+        "const propGrades = $('Get Prop Grades').all().map((item) => item.json).filter((row) => row.prop_id);",
+        "const propGrades = $('Get Prop Grades').all().map((item) => item.json).filter((row) => row.prop_id && !" + IS_TRACKER.format('row') + ");"))
+
+
+TRACKER_LINE_FN = r"""// The UFC Predictions Tracker's view of each bout (svc.analyse_predictions_tracker), matched by fighters.
+const trackerNorm = (name) => String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim();
+const trackerLast = (name) => trackerNorm(name).split(/\s+/).pop() || '';
+const trackerPair = (a, b) => [trackerLast(a), trackerLast(b)].sort().join('|');
+let trackerRows = [];
+try {
+  trackerRows = $('Read Predictions Tracker').all().map((item) => item.json)
+    .filter((row) => row && !row.error && row.fighter_a && (!row.event_key || row.event_key === base.event_key));
+} catch {}
+const trackerByPair = new Map(trackerRows.map((row) => [trackerPair(row.fighter_a, row.fighter_b), row]));
+const trackerLine = (fight) => {
+  const row = trackerByPair.get(trackerPair(fight.winner, fight.loser));
+  if (!row) return '';
+  const who = (pick) => (pick === 'split' ? 'split' : String(pick).trim().split(/\s+/).pop());
+  const has = (value) => value !== '' && value !== null && value !== undefined;
+  const part = (label, pick, count, total) =>
+    pick ? `${label} ${who(pick)}${has(count) && has(total) ? ` ${count}/${total}` : ''}` : null;
+  const parts = [
+    row.channels_pick ? `channels ${who(row.channels_pick)}${has(row.channels_pct) ? ` ${Math.round(Number(row.channels_pct))}%` : ''}` : null,
+    part('best', row.best_pick, row.best_count, row.best_total),
+    part('fav', row.best_fav_pick, row.best_fav_count, row.best_fav_total),
+    part('dog', row.best_dog_pick, row.best_dog_count, row.best_dog_total),
+    row.best_mov ? `MoV ${row.best_mov}` : null,
+  ].filter(Boolean);
+  return parts.length ? `📊 Tracker: ${escapeHtml(parts.join(' · '))}` : '';
+};
+
+for (const fight of base.fights) {"""
+
+
+def consensus_tracker(w):
+    """Workflow 6: count no tracker rows, and show the tracker's view under each bout."""
+    _code(w, 'Build Weighted Consensus', (
+        "  if (!grade.pick_id) continue;",
+        "  if (!grade.pick_id || " + IS_TRACKER.format('grade') + ") continue;"), (
+        "  if (!row.picked_fighter || !row.channel_name) continue;",
+        "  if (!row.picked_fighter || !row.channel_name || " + IS_TRACKER.format('row') + ") continue;"), (
+        "  if (!row.channel_name || !row.fight_outlook) continue;",
+        "  if (!row.channel_name || !row.fight_outlook || " + IS_TRACKER.format('row') + ") continue;"), (
+        "  if (!row.channel_name || !String(row.market || '').includes('method')) continue;",
+        "  if (!row.channel_name || !String(row.market || '').includes('method') || " + IS_TRACKER.format('row') + ") continue;"))
+    _code(w, 'Format Consensus', ("for (const fight of base.fights) {", TRACKER_LINE_FN), (
+        "  if (explanation) {\n    lines.push(`   ${escapeHtml(explanation)}`);\n  }\n",
+        "  if (explanation) {\n    lines.push(`   ${escapeHtml(explanation)}`);\n  }\n\n"
+        "  const tracker = trackerLine(fight);\n  if (tracker) lines.push(`   ${tracker}`);\n"))
+    if not any(n['name'] == 'Read Predictions Tracker' for n in w['nodes']):
+        fa = node(w, 'Read Fight Analysis')
+        read = json.loads(json.dumps(fa))
+        read.update({'name': 'Read Predictions Tracker', 'id': str(uuid.uuid5(uuid.NAMESPACE_URL, 'ufc-consensus-tracker-read')),
+                     'position': [fa['position'][0], fa['position'][1] + 192], 'onError': 'continueRegularOutput'})
+        read['parameters']['sheetName']['value'] = TRACKER_TAB
+        w['nodes'].append(read)
+        w['connections']['Read Fight Analysis'] = {'main': [[{'node': 'Read Predictions Tracker', 'type': 'main', 'index': 0}]]}
+        w['connections']['Read Predictions Tracker'] = {'main': [[{'node': 'Get Pick Grades', 'type': 'main', 'index': 0}]]}
+
+
 def build():
     strict = '--strict' in sys.argv
     cfg_path = PRIVATE / 'homelab.json'
@@ -335,6 +435,11 @@ def build():
             quiet_capture_notifications(w)
         if w['id'] == ANALYSE:
             every_two_hours(w, 30)
+            skip_tracker_analysis(w)
+        if w['id'] == GRADE:
+            skip_tracker_grading(w)
+        if w['id'] == LEADERBOARD:
+            skip_tracker_leaderboard(w)
         if w['id'] == CARD_CHECK:
             card_check_any_time(w)
         if w['id'] == DETECT:
@@ -342,6 +447,7 @@ def build():
         if w['id'] == CONSENSUS:
             fix_consensus_retry(w)
             consensus_resend_on_flip(w)
+            consensus_tracker(w)
         if w['id'] == HEALTH_SWEEP:
             drop_quota_branch(w)
             faster_health_sweep(w)
